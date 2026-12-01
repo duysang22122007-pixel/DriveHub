@@ -257,12 +257,13 @@ final class Appointment
         }
 
         $serviceIds = array_values(array_unique($serviceIds));
+        $hasOtherNote = $note !== null && trim($note) !== '';
         if (
-            $serviceIds === []
+            ($serviceIds === [] && !$hasOtherNote)
             || count($serviceIds) > 20
             || array_filter($serviceIds, static fn (int $id): bool => $id < 1) !== []
         ) {
-            throw new \InvalidArgumentException('Danh sách dịch vụ không hợp lệ.');
+            throw new \InvalidArgumentException('Vui lòng chọn ít nhất một dịch vụ hoặc nhập mô tả cho Dịch vụ khác.');
         }
 
         $existing = $this->pdo->prepare(
@@ -411,7 +412,7 @@ final class Appointment
 
         $statement = $this->pdo->prepare(
             'SELECT a.id, a.appointment_code, a.appointment_type, a.appointment_date,
-                   a.appointment_time, a.status, a.created_at,
+                   a.appointment_time, a.note, a.status, a.created_at,
                    a.cancellation_status, a.cancellation_reason,
                    a.cancellation_requested_at, a.cancellation_decided_at,
                    CASE WHEN a.status = \'rejected\' THEN a.admin_note ELSE NULL END AS rejection_reason,

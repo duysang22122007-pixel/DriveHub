@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 $selectedServices = array_map('intval', is_array($old['service_ids'] ?? null) ? $old['service_ids'] : []);
+$otherServiceSelected = !empty($old['other_service_selected']);
+$otherServiceNote = is_string($old['other_service_note'] ?? null) ? $old['other_service_note'] : '';
 $selectedVehicle = is_string($old['vehicle_id'] ?? null) ? $old['vehicle_id'] : '';
 
 ?>
@@ -74,36 +76,55 @@ require __DIR__ . '/../../partials/customer-header.php';
                     <legend>2. Chọn dịch vụ</legend>
                     <p class="panel-intro">Giá hiển thị là mức khởi điểm tại Hà Nội cho xe phổ thông; tổng tiền tạm tính, chưa gồm phần phát sinh do dòng xe, phụ tùng hoặc tình trạng thực tế. Gara xác nhận báo giá cuối cùng sau khi tiếp nhận xe.</p>
                     <?php if (isset($errors['service_ids'])): ?><p class="field-error" role="alert"><?= e($errors['service_ids']) ?></p><?php endif; ?>
-                    <?php if ($services === []): ?>
-                        <div class="empty-state"><strong>Chưa có dịch vụ đang mở để chọn</strong><p>Hiện chưa thể đặt lịch. Vui lòng liên hệ gara hoặc quay lại khi danh mục dịch vụ được mở.</p></div>
-                    <?php else: ?>
-                        <div class="service-grid">
-                            <?php foreach ($services as $service): ?>
-                                <?php $serviceImage = service_image_url($service['image'] ?? null); ?>
-                                <label class="service-card <?= in_array((int) $service['id'], $selectedServices, true) ? 'is-selected' : '' ?>">
-                                    <?php if ($serviceImage !== null): ?>
-                                        <img class="service-image" src="<?= e($serviceImage) ?>" alt="<?= e($service['name']) ?>" width="1200" height="800" loading="lazy" decoding="async">
-                                    <?php else: ?>
-                                        <span class="service-image service-placeholder" aria-hidden="true">✦</span>
-                                    <?php endif; ?>
-                                    <span class="service-copy">
-                                        <strong><?= e($service['name']) ?></strong>
-                                        <p><?= e($service['description'] ?: 'Chưa có mô tả dịch vụ.') ?></p>
-                                        <span class="service-meta">
-                                            <span><?= (float) $service['price'] > 0 ? e('Từ ' . number_format((float) $service['price'], 0, ',', '.') . ' ₫') : 'Chưa có giá tham khảo' ?></span>
-                                            <span><?= (int) $service['duration'] > 0 ? 'Khoảng ' . (int) $service['duration'] . ' phút' : 'Chưa có thời lượng' ?></span>
-                                        </span>
+                    <div class="service-grid">
+                        <?php foreach ($services as $service): ?>
+                            <?php $serviceImage = service_image_url($service['image'] ?? null); ?>
+                            <label class="service-card <?= in_array((int) $service['id'], $selectedServices, true) ? 'is-selected' : '' ?>">
+                                <?php if ($serviceImage !== null): ?>
+                                    <img class="service-image" src="<?= e($serviceImage) ?>" alt="<?= e($service['name']) ?>" width="1200" height="800" loading="lazy" decoding="async">
+                                <?php else: ?>
+                                    <span class="service-image service-placeholder" aria-hidden="true">✦</span>
+                                <?php endif; ?>
+                                <span class="service-copy">
+                                    <strong><?= e($service['name']) ?></strong>
+                                    <p><?= e($service['description'] ?: 'Chưa có mô tả dịch vụ.') ?></p>
+                                    <span class="service-meta">
+                                        <span><?= (float) $service['price'] > 0 ? e('Từ ' . number_format((float) $service['price'], 0, ',', '.') . ' ₫') : 'Chưa có giá tham khảo' ?></span>
+                                        <span><?= (int) $service['duration'] > 0 ? 'Khoảng ' . (int) $service['duration'] . ' phút' : 'Chưa có thời lượng' ?></span>
                                     </span>
-                                    <input type="checkbox" name="service_ids[]" value="<?= (int) $service['id'] ?>"
-                                           data-name="<?= e($service['name']) ?>" data-price="<?= e((float) $service['price']) ?>"
-                                           data-duration="<?= (int) $service['duration'] ?>"
-                                           <?= in_array((int) $service['id'], $selectedServices, true) ? 'checked' : '' ?>>
-                                </label>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
+                                </span>
+                                <input type="checkbox" name="service_ids[]" value="<?= (int) $service['id'] ?>"
+                                       data-name="<?= e($service['name']) ?>" data-price="<?= e((float) $service['price']) ?>"
+                                       data-duration="<?= (int) $service['duration'] ?>"
+                                       <?= in_array((int) $service['id'], $selectedServices, true) ? 'checked' : '' ?>>
+                            </label>
+                        <?php endforeach; ?>
+
+                        <label class="service-card <?= $otherServiceSelected ? 'is-selected' : '' ?>" id="other-service-card">
+                            <span class="service-image service-placeholder" aria-hidden="true">✎</span>
+                            <span class="service-copy">
+                                <strong>Dịch vụ khác</strong>
+                                <p>Nhu cầu kiểm tra, sửa chữa hoặc lắp đặt ngoài danh mục có sẵn — nhấn để nhập mô tả chi tiết cho gara.</p>
+                                <span class="service-meta">
+                                    <span>Báo giá sau khi kiểm tra</span>
+                                    <span>Thời lượng linh hoạt</span>
+                                </span>
+                            </span>
+                            <input type="checkbox" id="other-service-checkbox" name="other_service_selected" value="1"
+                                   <?= $otherServiceSelected ? 'checked' : '' ?>>
+                        </label>
+                    </div>
+
+                    <div id="other-service-comment-wrap" class="field" style="margin-top:16px;padding:16px;border:1px solid #bfdbfe;border-radius:12px;background:#f4f8ff"<?= $otherServiceSelected ? '' : ' hidden' ?>>
+                        <label for="other-service-comment">Mô tả dịch vụ khác bạn cần <span class="muted" style="font-weight:500">(không bắt buộc)</span></label>
+                        <textarea id="other-service-comment" name="other_service_note" maxlength="1000"
+                                  placeholder="Ví dụ: Xe có tiếng kêu lạ ở gầm trước khi đi qua gờ giảm tốc, cần kiểm tra và báo giá xử lý..."><?= e($otherServiceNote) ?></textarea>
+                        <?php if (isset($errors['other_service_note'])): ?><p class="field-error" role="alert"><?= e($errors['other_service_note']) ?></p><?php endif; ?>
+                        <p class="hint" style="margin:0">Bạn có thể mô tả tại đây hoặc để trống nếu muốn trao đổi trực tiếp với cố vấn dịch vụ tại gara.</p>
+                    </div>
+
                     <p id="service-selection-summary" class="hint" aria-live="polite"></p>
-                    <div class="form-actions"><button class="button secondary" type="button" data-back>Quay lại</button><button class="button" type="button" data-next <?= $services === [] ? 'disabled' : '' ?>>Tiếp tục</button></div>
+                    <div class="form-actions"><button class="button secondary" type="button" data-back>Quay lại</button><button class="button" type="button" data-next>Tiếp tục</button></div>
                 </fieldset>
 
                 <fieldset class="wizard-step" data-step="3">
@@ -245,6 +266,20 @@ require __DIR__ . '/../../partials/customer-header.php';
         }
     };
 
+    const otherServiceCheckbox = document.getElementById('other-service-checkbox');
+    const otherServiceCommentWrap = document.getElementById('other-service-comment-wrap');
+    const otherServiceComment = document.getElementById('other-service-comment');
+
+    const syncOtherServiceUI = (focusOnOpen = false) => {
+        if (!otherServiceCheckbox || !otherServiceCommentWrap || !otherServiceComment) return;
+        const checked = otherServiceCheckbox.checked;
+        otherServiceCommentWrap.hidden = !checked;
+        otherServiceCommentWrap.style.display = checked ? 'grid' : 'none';
+        if (checked && focusOnOpen) {
+            otherServiceComment.focus();
+        }
+    };
+
     const validateStep = (number) => {
         if (number === 1) {
             if (!form.querySelector('input[name="vehicle_id"]:checked')) {
@@ -252,9 +287,13 @@ require __DIR__ . '/../../partials/customer-header.php';
                 return false;
             }
         }
-        if (number === 2 && !form.querySelector('input[name="service_ids[]"]:checked')) {
-            clientError(2, null, 'Vui lòng chọn ít nhất một dịch vụ.');
-            return false;
+        if (number === 2) {
+            const hasCatalogService = Boolean(form.querySelector('input[name="service_ids[]"]:checked'));
+            const hasOtherService = Boolean(otherServiceCheckbox && otherServiceCheckbox.checked);
+            if (!hasCatalogService && !hasOtherService) {
+                clientError(2, null, 'Vui lòng chọn ít nhất một dịch vụ hoặc chọn Dịch vụ khác.');
+                return false;
+            }
         }
         if (number === 3) {
             if (!dateInput.value) {
@@ -353,16 +392,25 @@ require __DIR__ . '/../../partials/customer-header.php';
         document.getElementById('summary-vehicle').textContent = vehicleLabel;
 
         const selectedServices = Array.from(form.querySelectorAll('input[name="service_ids[]"]:checked'));
+        const hasOtherService = Boolean(otherServiceCheckbox && otherServiceCheckbox.checked);
+        const otherNote = otherServiceComment ? otherServiceComment.value.trim() : '';
         const serviceNames = selectedServices.map((input) => input.dataset.name);
+        if (hasOtherService) {
+            serviceNames.push(otherNote ? `Dịch vụ khác (${otherNote})` : 'Dịch vụ khác');
+        }
         const referenceTotal = selectedServices.reduce((total, input) => total + Number(input.dataset.price || 0), 0);
         const duration = selectedServices.reduce((total, input) => total + Number(input.dataset.duration || 0), 0);
-        document.getElementById('summary-services').textContent = serviceNames.length ? `${serviceNames.join(', ')} (${duration} phút dự kiến)` : 'Chưa chọn dịch vụ';
-        document.getElementById('service-selection-summary').textContent = serviceNames.length
-            ? `Đã chọn ${serviceNames.length} dịch vụ · ${duration} phút dự kiến`
-            : 'Chọn ít nhất một dịch vụ để tiếp tục.';
-        document.getElementById('summary-total').textContent = serviceNames.length
-            ? `${new Intl.NumberFormat('vi-VN').format(referenceTotal)} ₫`
-            : 'Chưa có dịch vụ';
+        const totalSelectedCount = selectedServices.length + (hasOtherService ? 1 : 0);
+
+        document.getElementById('summary-services').textContent = serviceNames.length
+            ? (duration > 0 ? `${serviceNames.join(', ')} (${duration} phút dự kiến)` : serviceNames.join(', '))
+            : 'Chưa chọn dịch vụ';
+        document.getElementById('service-selection-summary').textContent = totalSelectedCount
+            ? `Đã chọn ${totalSelectedCount} dịch vụ${duration > 0 ? ` · ${duration} phút dự kiến` : ''}${hasOtherService ? ' (bao gồm dịch vụ khác chờ báo giá)' : ''}`
+            : 'Chọn ít nhất một dịch vụ hoặc Dịch vụ khác để tiếp tục.';
+        document.getElementById('summary-total').textContent = selectedServices.length
+            ? `${new Intl.NumberFormat('vi-VN').format(referenceTotal)} ₫${hasOtherService ? ' + Dịch vụ khác (báo giá sau)' : ''}`
+            : (hasOtherService ? 'Báo giá sau khi kiểm tra' : 'Chưa có dịch vụ');
 
         const date = dateInput.value;
         const time = timeSelect.value;
@@ -370,7 +418,11 @@ require __DIR__ . '/../../partials/customer-header.php';
             ? `${new Date(`${date}T00:00:00`).toLocaleDateString('vi-VN')} · ${time}`
             : 'Chưa chọn';
         const note = document.getElementById('additional-note').value.trim();
-        document.getElementById('summary-notes').textContent = note || 'Chưa có ghi chú';
+        const combinedPreview = [
+            hasOtherService && otherNote ? `Dịch vụ khác: ${otherNote}` : '',
+            note ? `Ghi chú thêm: ${note}` : '',
+        ].filter(Boolean).join(' · ');
+        document.getElementById('summary-notes').textContent = combinedPreview || 'Chưa có ghi chú';
     }
 
     dateInput.addEventListener('change', loadAvailability);
@@ -390,12 +442,20 @@ require __DIR__ . '/../../partials/customer-header.php';
                 const control = label.querySelector('input');
                 label.classList.toggle('is-selected', Boolean(control && control.checked));
             });
+            if (input === otherServiceCheckbox) {
+                syncOtherServiceUI(true);
+            }
         }
         updateSummary();
     });
     form.addEventListener('input', updateSummary);
     form.addEventListener('drivehub:form-draft-restored', (event) => {
         const restoredStep = Number(event.detail.meta.step || initialStep);
+        form.querySelectorAll('.choice-card, .vehicle-choice, .service-card').forEach((label) => {
+            const control = label.querySelector('input');
+            label.classList.toggle('is-selected', Boolean(control && control.checked));
+        });
+        syncOtherServiceUI(false);
         setStep(Number.isFinite(restoredStep) ? restoredStep : initialStep, false);
         updateSummary();
     });
@@ -417,6 +477,7 @@ require __DIR__ . '/../../partials/customer-header.php';
         form.setAttribute('aria-busy', 'true');
     });
 
+    syncOtherServiceUI(false);
     setStep(initialStep, false);
     if (dateInput.value) loadAvailability();
 })();

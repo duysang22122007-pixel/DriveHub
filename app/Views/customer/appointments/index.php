@@ -81,7 +81,16 @@ require __DIR__ . '/../../partials/customer-header.php';
                     <p><strong><?= e($appointment['brand_name'] . ' ' . $appointment['model']) ?></strong><br>
                         <?= e($appointment['license_plate']) ?> · <?= e($date) ?> lúc <?= e($time) ?></p>
                     <p>Ngày đặt: <?= e($createdAt) ?></p>
-                    <p>Dịch vụ: <?= e($appointment['service_names'] ?: 'Chưa chọn dịch vụ') ?></p>
+                    <p>Dịch vụ: <?php
+                        $hasOtherNote = is_string($appointment['note'] ?? null) && str_contains($appointment['note'], 'Dịch vụ khác');
+                        if ($appointment['service_names']) {
+                            echo e($appointment['service_names'] . ($hasOtherNote ? ', Dịch vụ khác' : ''));
+                        } elseif ($hasOtherNote) {
+                            echo 'Dịch vụ khác (theo mô tả)';
+                        } else {
+                            echo 'Chưa chọn dịch vụ';
+                        }
+                    ?></p>
                     <?php if ($appointment['status'] === 'rejected' && is_string($appointment['rejection_reason'] ?? null) && trim($appointment['rejection_reason']) !== ''): ?>
                         <p class="notice error"><strong>Lý do từ chối:</strong> <?= nl2br(e($appointment['rejection_reason'])) ?></p>
                     <?php endif; ?>

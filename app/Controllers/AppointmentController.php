@@ -73,6 +73,8 @@ final class AppointmentController extends Controller
         $date = is_string($input['appointment_date'] ?? null) ? trim($input['appointment_date']) : '';
         $time = is_string($input['appointment_time'] ?? null) ? trim($input['appointment_time']) : '';
         $additionalNote = is_string($input['additional_note'] ?? null) ? trim($input['additional_note']) : '';
+        $otherServiceSelected = ($input['other_service_selected'] ?? '') === '1';
+        $otherServiceNote = is_string($input['other_service_note'] ?? null) ? trim($input['other_service_note']) : '';
         $serviceIds = $this->serviceIds($input['service_ids'] ?? []);
         $appointmentCode = is_string($input['appointment_code'] ?? null)
             ? $input['appointment_code']
@@ -96,14 +98,17 @@ final class AppointmentController extends Controller
             $errors['appointment_date'] = 'Ngày không hợp lệ hoặc đã qua; vui lòng kiểm tra lại ngày và giờ.';
             $errors['appointment_time'] = 'Ngày không hợp lệ hoặc đã qua; vui lòng kiểm tra lại ngày và giờ.';
         }
+        if ($otherServiceSelected && $otherServiceNote !== '' && !Validator::stringLength($otherServiceNote, 1, 1000)) {
+            $errors['other_service_note'] = 'Mô tả dịch vụ khác không được vượt quá 1.000 ký tự.';
+        }
         if ($additionalNote !== '' && !Validator::stringLength($additionalNote, 1, 2000)) {
             $errors['additional_note'] = 'Ghi chú không được vượt quá 2.000 ký tự.';
         }
         if ($serviceIds === null) {
             $errors['service_ids'] = 'Danh sách dịch vụ không hợp lệ.';
             $serviceIds = [];
-        } elseif ($serviceIds === []) {
-            $errors['service_ids'] = 'Vui lòng chọn ít nhất một dịch vụ.';
+        } elseif ($serviceIds === [] && !$otherServiceSelected) {
+            $errors['service_ids'] = 'Vui lòng chọn ít nhất một dịch vụ hoặc chọn Dịch vụ khác.';
         }
         if (!preg_match('/\AAC[0-9A-F]{24}\z/', $appointmentCode)) {
             $errors['appointment_code'] = 'Phiên đặt lịch đã hết hạn. Vui lòng kiểm tra lại thông tin và thử lại.';
@@ -112,6 +117,8 @@ final class AppointmentController extends Controller
         $old = [
             'vehicle_id' => is_string($input['vehicle_id'] ?? null) ? $input['vehicle_id'] : '',
             'service_ids' => $serviceIds,
+            'other_service_selected' => $otherServiceSelected,
+            'other_service_note' => $otherServiceNote,
             'appointment_date' => $date,
             'appointment_time' => $time,
             'additional_note' => $additionalNote,
@@ -131,6 +138,19 @@ final class AppointmentController extends Controller
             );
         }
 
+        $combinedNoteParts = [];
+        if ($otherServiceSelected) {
+            $combinedNoteParts[] = $otherServiceNote !== ''
+                ? "Dịch vụ khác (khách yêu cầu):\n" . $otherServiceNote
+                : 'Dịch vụ khác (khách sẽ trao đổi thêm tại gara).';
+        }
+        if ($additionalNote !== '') {
+            $combinedNoteParts[] = $otherServiceSelected
+                ? "Ghi chú thêm:\n" . $additionalNote
+                : $additionalNote;
+        }
+        $combinedNote = $combinedNoteParts === [] ? null : implode("\n\n", $combinedNoteParts);
+
         try {
             $appointmentId = (new Appointment($pdo))->createForCustomer(
                 $customerId,
@@ -138,7 +158,7 @@ final class AppointmentController extends Controller
                 $appointmentCode,
                 $date,
                 $time,
-                $additionalNote === '' ? null : $additionalNote,
+                $combinedNote,
                 $serviceIds
             );
         } catch (InvalidArgumentException $exception) {
@@ -386,6 +406,7 @@ final class AppointmentController extends Controller
         foreach ([
             'vehicle_id' => 1,
             'service_ids' => 2,
+            'other_service_note' => 2,
             'appointment_date' => 3,
             'appointment_time' => 4,
             'additional_note' => 5,

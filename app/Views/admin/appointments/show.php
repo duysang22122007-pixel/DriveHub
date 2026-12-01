@@ -70,13 +70,22 @@ ob_start();
                 <div class="detail-item"><dt class="detail-label">Ngày, giờ hẹn</dt><dd class="detail-value"><strong><?= e($appointmentDate) ?></strong> · <?= e($appointmentTime) ?></dd></div>
                 <div class="detail-item"><dt class="detail-label">Nội dung / lý do</dt><dd class="detail-value"><?= $appointment['note'] !== null && $appointment['note'] !== '' ? nl2br(e($appointment['note'])) : 'Không có nội dung bổ sung.' ?></dd></div>
                 <div class="detail-item"><dt class="detail-label">Dịch vụ khách đã chọn</dt><dd class="detail-value">
-                    <?php if ($services === []): ?>Khách chưa chọn dịch vụ.<?php else: ?>
+                    <?php $hasOtherServiceNote = is_string($appointment['note'] ?? null) && str_contains($appointment['note'], 'Dịch vụ khác'); ?>
+                    <?php if ($services === []): ?>
+                        <?= $hasOtherServiceNote ? 'Dịch vụ khác (xem mô tả ở mục Nội dung / lý do).' : 'Khách chưa chọn dịch vụ.' ?>
+                    <?php else: ?>
                         <?php foreach ($services as $service): ?>
                             <div class="service-line">
                                 <span><?= e($service['service_name']) ?><?= (int) $service['quantity'] > 1 ? ' × ' . (int) $service['quantity'] : '' ?></span>
                                 <strong><?= (float) $service['price'] > 0 ? 'Từ ' . e(number_format((float) $service['price'], 0, ',', '.')) . ' ₫' : 'Chưa có giá tham khảo' ?></strong>
                             </div>
                         <?php endforeach; ?>
+                        <?php if ($hasOtherServiceNote): ?>
+                            <div class="service-line">
+                                <span>+ Dịch vụ khác (xem mô tả ở mục Nội dung / lý do)</span>
+                                <strong>Báo giá tại gara</strong>
+                            </div>
+                        <?php endif; ?>
                         <div class="service-total"><strong>Tổng khởi điểm tham khảo: <?= $hasCompleteReferencePrices ? e(number_format($serviceTotal, 0, ',', '.')) . ' ₫' : 'Chưa đủ giá tham khảo' ?></strong></div>
                     <?php endif; ?>
                 </dd></div>
