@@ -8,7 +8,6 @@ use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
-use App\Models\Appointment;
 use App\Models\Invoice;
 use App\Models\MaintenanceTicket;
 use App\Models\Review;
@@ -75,24 +74,34 @@ final class AdminTicketController extends Controller
      */
     public function create(Request $request): Response
     {
-        $model = new MaintenanceTicket(Database::connection($this->databaseConfig));
+        $pdo = Database::connection($this->databaseConfig);
+        $model = new MaintenanceTicket($pdo);
         $availableAppointments = $model->listAppointmentsReadyForTicket();
 
         $selectedAppointmentId = filter_var($request->input('appointment_id'), FILTER_VALIDATE_INT);
         $selectedAppointment = null;
 
         if ($selectedAppointmentId !== false && $selectedAppointmentId > 0) {
-            $appointmentModel = new Appointment(Database::connection($this->databaseConfig));
-            $detail = $appointmentModel->findAdminDetail($selectedAppointmentId);
-            if ($detail && ($detail['status'] === 'confirmed' || $detail['status'] === 'checked_in')) {
-                $selectedAppointment = $detail;
-            }
+            $selectedAppointment = $model->findAppointmentReadyForTicket((int) $selectedAppointmentId);
         }
+
+        $appointmentIds = array_map(
+            static fn (array $app): int => (int) $app['id'],
+            $availableAppointments
+        );
+        if ($selectedAppointment !== null) {
+            $appointmentIds[] = (int) $selectedAppointment['id'];
+        }
+
+        $appointmentServicesMap = $model->getAppointmentServicesMap($appointmentIds);
+        $services = (new Service($pdo))->searchActive();
 
         return $this->view('admin/tickets/create', [
             'availableAppointments' => $availableAppointments,
             'selectedAppointment' => $selectedAppointment,
-            'selectedId' => $selectedAppointmentId ?: null,
+            'selectedId' => $selectedAppointment !== null ? (int) $selectedAppointment['id'] : ($selectedAppointmentId ?: null),
+            'services' => $services,
+            'appointmentServicesMap' => $appointmentServicesMap,
             'success' => flash('success'),
             'error' => flash('error'),
         ]);
@@ -107,12 +116,43 @@ final class AdminTicketController extends Controller
         $mileage = filter_var($request->input('mileage', 0), FILTER_VALIDATE_INT);
         $initialCondition = (string) $request->input('initial_condition', '');
         $diagnosis = (string) $request->input('diagnosis', '');
+        $hasServiceRows = (string) $request->input('has_service_rows', '') === '1';
+        $rawItems = $request->input('items', []);
         $adminId = (int) ($_SESSION['user_id'] ?? 0);
 
         if ($appointmentId === false || $appointmentId < 1) {
             flash('error', 'Vui lòng chọn lịch hẹn hợp lệ để tạo phiếu sửa chữa.');
 
             return Response::redirect(url('admin/tickets/create'));
+        }
+
+        $items = [];
+        if (is_array($rawItems)) {
+            foreach ($rawItems as $rawItem) {
+                if (!is_array($rawItem)) {
+                    continue;
+                }
+
+                $serviceId = filter_var($rawItem['service_id'] ?? null, FILTER_VALIDATE_INT);
+                $itemName = trim((string) ($rawItem['item_name'] ?? ''));
+                $description = trim((string) ($rawItem['description'] ?? ''));
+                $quantity = filter_var($rawItem['quantity'] ?? 1, FILTER_VALIDATE_INT);
+                $unitPrice = filter_var($rawItem['unit_price'] ?? 0, FILTER_VALIDATE_FLOAT);
+                $note = trim((string) ($rawItem['note'] ?? ''));
+
+                if ($itemName === '' && ($serviceId === false || $serviceId < 1)) {
+                    continue;
+                }
+
+                $items[] = [
+                    'service_id' => ($serviceId !== false && $serviceId > 0) ? (int) $serviceId : null,
+                    'item_name' => $itemName,
+                    'description' => $description !== '' ? $description : null,
+                    'quantity' => ($quantity !== false && $quantity > 0) ? (int) $quantity : 1,
+                    'unit_price' => ($unitPrice !== false && $unitPrice >= 0) ? (float) $unitPrice : 0.0,
+                    'note' => $note !== '' ? $note : null,
+                ];
+            }
         }
 
         try {
@@ -123,6 +163,8 @@ final class AdminTicketController extends Controller
                 'mileage' => max(0, (int) $mileage),
                 'initial_condition' => $initialCondition,
                 'diagnosis' => $diagnosis,
+                'items' => $items,
+                'use_submitted_items' => $hasServiceRows,
             ]);
 
             flash('success', 'Đã khởi tạo phiếu sửa chữa thành công!');
