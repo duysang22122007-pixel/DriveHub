@@ -10,8 +10,8 @@ declare(strict_types=1);
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#071426">
     <title>Đăng nhập | DriveHub</title>
-    <link rel="stylesheet" href="<?= e(url('assets/auth.css')) ?>">
-    <script src="<?= e(url('assets/auth.js')) ?>" defer></script>
+    <link rel="stylesheet" href="<?= e(url('assets/auth.css?v=3')) ?>">
+    <script src="<?= e(url('assets/auth.js?v=3')) ?>" defer></script>
 </head>
 <body class="auth-page">
 <canvas class="auth-waves" aria-hidden="true"></canvas>
