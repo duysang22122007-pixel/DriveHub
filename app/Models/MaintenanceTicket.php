@@ -275,7 +275,7 @@ final class MaintenanceTicket
             // 4. Cập nhật số km của xe nếu km tiếp nhận lớn hơn
             if ($mileage > 0) {
                 $updVeh = $this->pdo->prepare(
-                    'UPDATE vehicles SET current_mileage = :mileage WHERE id = :id AND current_mileage < :mileage'
+                    'UPDATE vehicles SET current_mileage = GREATEST(current_mileage, :mileage) WHERE id = :id'
                 );
                 $updVeh->execute(['mileage' => $mileage, 'id' => $vehicleId]);
             }
@@ -409,12 +409,15 @@ final class MaintenanceTicket
             if ($newStatus === 'completed') {
                 $completedAtSql = ', completed_at = NOW()';
                 if ($completedMileage !== null && $completedMileage > 0) {
+                    if ($completedMileage < (int) $ticket['mileage']) {
+                        throw new InvalidArgumentException('Số km bàn giao không được nhỏ hơn số km tiếp nhận ban đầu.');
+                    }
                     $completedAtSql .= ', mileage = :mileage';
                     $params['mileage'] = $completedMileage;
 
                     // Đồng bộ sang xe
                     $updVeh = $this->pdo->prepare(
-                        'UPDATE vehicles SET current_mileage = :m WHERE id = :v_id'
+                        'UPDATE vehicles SET current_mileage = GREATEST(current_mileage, :m) WHERE id = :v_id'
                     );
                     $updVeh->execute(['m' => $completedMileage, 'v_id' => $vehicleId]);
                 }
@@ -455,6 +458,31 @@ final class MaintenanceTicket
                 'new_status' => $newStatus,
                 'description' => $desc,
             ]);
+
+            if ($newStatus === 'completed') {
+                $notifInfo = $this->pdo->prepare(
+                    'SELECT v.user_id, t.ticket_code, t.appointment_id, b.name AS brand_name, v.model, v.license_plate
+                     FROM maintenance_tickets AS t
+                     INNER JOIN vehicles AS v ON v.id = t.vehicle_id
+                     INNER JOIN vehicle_brands AS b ON b.id = v.brand_id
+                     WHERE t.id = :ticket_id
+                     LIMIT 1'
+                );
+                $notifInfo->execute(['ticket_id' => $ticketId]);
+                $info = $notifInfo->fetch(PDO::FETCH_ASSOC);
+                if ($info) {
+                    $this->pdo->prepare(
+                        'INSERT INTO notifications (user_id, title, content, type, is_read)
+                         VALUES (:user_id, :title, :content, :type, 0)'
+                    )->execute([
+                        'user_id' => (int) $info['user_id'],
+                        'title' => 'Xe đã sửa chữa hoàn tất (' . $info['ticket_code'] . ')',
+                        'content' => 'Phiếu sửa chữa ' . $info['ticket_code'] . ' cho xe '
+                            . $info['brand_name'] . ' ' . $info['model'] . ' (' . $info['license_plate'] . ') đã hoàn tất.',
+                        'type' => 'ticket_completed:' . $ticketId,
+                    ]);
+                }
+            }
 
             $this->pdo->commit();
 
@@ -507,7 +535,7 @@ final class MaintenanceTicket
 
             if ($mileage > 0) {
                 $updVeh = $this->pdo->prepare(
-                    'UPDATE vehicles SET current_mileage = :mileage WHERE id = :id AND current_mileage < :mileage'
+                    'UPDATE vehicles SET current_mileage = GREATEST(current_mileage, :mileage) WHERE id = :id'
                 );
                 $updVeh->execute(['mileage' => $mileage, 'id' => $vehicleId]);
             }
@@ -704,17 +732,13 @@ final class MaintenanceTicket
         ): bool {
             $ticket = $this->lockEditableTicket($ticketId);
             $itemStmt = $this->pdo->prepare(
-                'SELECT status FROM maintenance_details
+                'SELECT id FROM maintenance_details
                  WHERE id = :id AND ticket_id = :ticket_id
                  LIMIT 1 FOR UPDATE'
             );
             $itemStmt->execute(['id' => $itemId, 'ticket_id' => $ticketId]);
-            $currentStatus = $itemStmt->fetchColumn();
-            if ($currentStatus === false) {
+            if ($itemStmt->fetchColumn() === false) {
                 throw new InvalidArgumentException('Không tìm thấy hạng mục trong phiếu sửa chữa.');
-            }
-            if (in_array($currentStatus, ['completed', 'skipped'], true)) {
-                throw new InvalidArgumentException('Không thể chỉnh sửa hạng mục đã hoàn tất hoặc đã bỏ qua.');
             }
 
             $stmt = $this->pdo->prepare(
@@ -1069,5 +1093,165 @@ final class MaintenanceTicket
         }
 
         return $normalized;
+    }
+
+    /**
+     * Lấy chi tiết phiếu sửa chữa theo lịch hẹn thuộc khách hàng sở hữu.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findForCustomerByAppointment(int $appointmentId, int $customerId): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT t.*
+             FROM maintenance_tickets AS t
+             INNER JOIN vehicles AS v ON v.id = t.vehicle_id
+             WHERE t.appointment_id = :appointment_id AND v.user_id = :customer_id
+             LIMIT 1'
+        );
+        $stmt->execute([
+            'appointment_id' => $appointmentId,
+            'customer_id' => $customerId,
+        ]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * Danh sách phiếu sửa chữa của khách hàng để theo dõi tiến độ.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listForCustomer(int $customerId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT t.id, t.appointment_id, t.vehicle_id, t.ticket_code, t.mileage, t.initial_condition,
+                    t.diagnosis, t.result, t.status, t.received_at, t.completed_at, t.updated_at,
+                    a.appointment_code, a.appointment_date, a.appointment_time,
+                    v.model, v.license_plate, b.name AS brand_name,
+                    inv.id AS invoice_id, inv.invoice_code, inv.total_amount AS invoice_total,
+                    inv.amount_paid AS invoice_paid, inv.status AS invoice_status,
+                    COALESCE((SELECT SUM(d.quantity * d.unit_price) FROM maintenance_details AS d WHERE d.ticket_id = t.id AND d.status <> 'skipped'), 0) AS total_cost,
+                    (SELECT COUNT(*) FROM maintenance_details AS d WHERE d.ticket_id = t.id AND d.status <> 'skipped') AS active_item_count,
+                    (SELECT COUNT(*) FROM maintenance_details AS d WHERE d.ticket_id = t.id AND d.status = 'completed') AS completed_item_count
+             FROM maintenance_tickets AS t
+             INNER JOIN appointments AS a ON a.id = t.appointment_id
+             INNER JOIN vehicles AS v ON v.id = t.vehicle_id
+             INNER JOIN vehicle_brands AS b ON b.id = v.brand_id
+             LEFT JOIN invoices AS inv ON inv.ticket_id = t.id
+             WHERE v.user_id = :customer_id
+             ORDER BY FIELD(t.status, 'in_progress', 'diagnosing', 'waiting_parts', 'quality_check', 'received', 'completed', 'cancelled'),
+                      t.received_at DESC, t.id DESC"
+        );
+        $stmt->execute(['customer_id' => $customerId]);
+        $tickets = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return $this->hydrateTicketsWithItemsAndHistories($tickets);
+    }
+
+    /**
+     * Lịch sử bảo dưỡng của một xe (Admin).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function historyByVehicleForAdmin(int $vehicleId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT t.*, a.appointment_code, a.appointment_date, a.appointment_time,
+                    adm.full_name AS admin_name,
+                    inv.id AS invoice_id, inv.invoice_code, inv.total_amount AS invoice_total,
+                    inv.amount_paid AS invoice_paid, inv.status AS invoice_status,
+                    COALESCE((SELECT SUM(d.quantity * d.unit_price) FROM maintenance_details AS d WHERE d.ticket_id = t.id AND d.status <> 'skipped'), 0) AS total_cost
+             FROM maintenance_tickets AS t
+             INNER JOIN appointments AS a ON a.id = t.appointment_id
+             LEFT JOIN users AS adm ON adm.id = t.admin_id
+             LEFT JOIN invoices AS inv ON inv.ticket_id = t.id
+             WHERE t.vehicle_id = :vehicle_id
+             ORDER BY t.received_at DESC, t.id DESC"
+        );
+        $stmt->execute(['vehicle_id' => $vehicleId]);
+
+        return $this->hydrateTicketsWithItemsAndHistories($stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    /**
+     * Lịch sử bảo dưỡng của một xe thuộc khách hàng.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function historyByVehicleForCustomer(int $vehicleId, int $customerId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT t.*, a.appointment_code, a.appointment_date, a.appointment_time,
+                    inv.id AS invoice_id, inv.invoice_code, inv.total_amount AS invoice_total,
+                    inv.amount_paid AS invoice_paid, inv.status AS invoice_status,
+                    COALESCE((SELECT SUM(d.quantity * d.unit_price) FROM maintenance_details AS d WHERE d.ticket_id = t.id AND d.status <> 'skipped'), 0) AS total_cost
+             FROM maintenance_tickets AS t
+             INNER JOIN vehicles AS v ON v.id = t.vehicle_id
+             INNER JOIN appointments AS a ON a.id = t.appointment_id
+             LEFT JOIN invoices AS inv ON inv.ticket_id = t.id
+             WHERE t.vehicle_id = :vehicle_id AND v.user_id = :customer_id
+             ORDER BY t.received_at DESC, t.id DESC"
+        );
+        $stmt->execute(['vehicle_id' => $vehicleId, 'customer_id' => $customerId]);
+
+        return $this->hydrateTicketsWithItemsAndHistories($stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    /**
+     * @param list<array<string, mixed>> $tickets
+     * @return list<array<string, mixed>>
+     */
+    private function hydrateTicketsWithItemsAndHistories(array $tickets): array
+    {
+        if ($tickets === []) {
+            return [];
+        }
+
+        $ticketIds = array_map(static fn (array $t): int => (int) $t['id'], $tickets);
+        $placeholders = [];
+        $params = [];
+        foreach ($ticketIds as $index => $tid) {
+            $key = 'tid_' . $index;
+            $placeholders[] = ':' . $key;
+            $params[$key] = $tid;
+        }
+        $inClause = implode(', ', $placeholders);
+
+        $itemStmt = $this->pdo->prepare(
+            "SELECT id, ticket_id, service_id, item_name, description, quantity, unit_price,
+                    status, note, (quantity * unit_price) AS line_total
+             FROM maintenance_details
+             WHERE ticket_id IN ({$inClause})
+             ORDER BY id ASC"
+        );
+        $itemStmt->execute($params);
+        $itemsByTicket = [];
+        foreach ($itemStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $itemsByTicket[(int) $row['ticket_id']][] = $row;
+        }
+
+        $histStmt = $this->pdo->prepare(
+            "SELECT h.*, u.full_name AS admin_name
+             FROM maintenance_histories AS h
+             LEFT JOIN users AS u ON u.id = h.admin_id
+             WHERE h.ticket_id IN ({$inClause})
+             ORDER BY h.created_at DESC, h.id DESC"
+        );
+        $histStmt->execute($params);
+        $historiesByTicket = [];
+        foreach ($histStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $historiesByTicket[(int) $row['ticket_id']][] = $row;
+        }
+
+        foreach ($tickets as &$ticket) {
+            $tid = (int) $ticket['id'];
+            $ticket['items'] = $itemsByTicket[$tid] ?? [];
+            $ticket['histories'] = $historiesByTicket[$tid] ?? [];
+        }
+        unset($ticket);
+
+        return $tickets;
     }
 }

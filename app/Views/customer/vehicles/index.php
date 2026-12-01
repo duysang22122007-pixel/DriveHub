@@ -56,6 +56,7 @@ require __DIR__ . '/../../partials/customer-header.php';
                         <span>Odo: <?= e(number_format((int) $vehicle['current_mileage'], 0, ',', '.')) ?> km</span>
                     </div>
                     <div class="actions">
+                        <a class="button secondary" href="<?= e(url('vehicles/' . (int) $vehicle['id'] . '/history')) ?>">Lịch sử bảo dưỡng</a>
                         <a class="button secondary" href="<?= e(url('vehicles/' . (int) $vehicle['id'] . '/edit')) ?>">Cập nhật</a>
                         <form method="post" action="<?= e(url('vehicles/' . (int) $vehicle['id'] . '/delete')) ?>" onsubmit="return confirm('Xóa xe này khỏi tài khoản? Xe đã có lịch hẹn sẽ không thể xóa.');">
                             <?= csrf_field() ?><button class="button danger" type="submit">Xóa xe</button>

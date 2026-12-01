@@ -8,6 +8,7 @@ use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
+use App\Models\MaintenanceTicket;
 use App\Models\Vehicle;
 use App\Models\VehicleModel;
 use App\Services\VehicleFormValidator;
@@ -31,6 +32,29 @@ final class VehicleController extends Controller
             'vehicles' => $model->forCustomer($this->customerId()),
             'success' => flash('success'),
             'error' => flash('error'),
+        ]);
+    }
+
+    /**
+     * @param array<string, string> $parameters
+     */
+    public function history(Request $request, array $parameters): Response
+    {
+        $vehicleId = $this->vehicleId($parameters);
+        $pdo = Database::connection($this->databaseConfig);
+        $customerId = $this->customerId();
+        $vehicle = (new Vehicle($pdo))->findForCustomer($vehicleId, $customerId);
+        if ($vehicle === null) {
+            return Response::notFound();
+        }
+
+        $history = (new MaintenanceTicket($pdo))->historyByVehicleForCustomer($vehicleId, $customerId);
+
+        return $this->view('customer/vehicles/history', [
+            'vehicle' => $vehicle,
+            'history' => $history,
+            'ticketStatuses' => MaintenanceTicket::STATUS_LABELS,
+            'itemStatuses' => MaintenanceTicket::ITEM_STATUS_LABELS,
         ]);
     }
 

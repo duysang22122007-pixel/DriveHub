@@ -93,9 +93,110 @@ require __DIR__ . '/../../partials/customer-header.php';
             <div class="summary-total">Tổng khởi điểm tham khảo <span><?= !$hasCompleteReferencePrices ? 'Chưa đủ giá tham khảo' : e(number_format($referenceTotal, 0, ',', '.') . ' ₫') ?></span></div>
             <p class="summary-note">Đây là giá tham khảo đã lưu tại thời điểm gửi; không thay thế báo giá cuối cùng của gara.</p>
 
+            <?php if (!empty($ticket)): ?>
+                <?php
+                    $tStatus = (string) $ticket['status'];
+                    $repairSteps = [
+                        'received' => 'Tiếp nhận',
+                        'diagnosing' => 'Chẩn đoán',
+                        'in_progress' => 'Sửa chữa',
+                        'waiting_parts' => 'Chờ phụ tùng',
+                        'quality_check' => 'Kiểm tra',
+                        'completed' => 'Hoàn thành',
+                    ];
+                    $stepKeys = array_keys($repairSteps);
+                    $currentStepIdx = array_search($tStatus, $stepKeys, true);
+                    $ticketItemsList = is_array($ticketItems ?? null) ? $ticketItems : [];
+                    $ticketHistoriesList = is_array($ticketHistories ?? null) ? $ticketHistories : [];
+                    $ticketTotalCost = array_sum(array_map(
+                        static fn (array $item): float => (float) ($item['line_total'] ?? 0),
+                        array_filter($ticketItemsList, static fn (array $item): bool => $item['status'] !== 'skipped')
+                    ));
+                ?>
+                <hr style="border:0;border-top:1px solid #edf1f5;margin:24px 0">
+                <div id="repair-progress">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+                        <h2 style="margin:0">Tiến độ sửa chữa · <?= e($ticket['ticket_code']) ?></h2>
+                        <span class="status <?= e($tStatus === 'completed' ? 'completed' : ($tStatus === 'cancelled' ? 'cancelled' : 'checked_in')) ?>"><?= e($maintenanceStatuses[$tStatus] ?? $tStatus) ?></span>
+                    </div>
+
+                    <?php if ($tStatus !== 'cancelled'): ?>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:6px;margin-bottom:14px">
+                            <?php foreach ($repairSteps as $sKey => $sLbl): ?>
+                                <?php
+                                    $idx = array_search($sKey, $stepKeys, true);
+                                    $isDone = $currentStepIdx !== false && ($idx < $currentStepIdx || ($tStatus === 'completed' && $sKey === 'completed'));
+                                    $isCur = $currentStepIdx !== false && $idx === $currentStepIdx && $tStatus !== 'completed';
+                                    $bg = $isDone ? '#ecfdf3' : ($isCur ? '#eaf2ff' : '#f8fafc');
+                                    $bd = $isDone ? '#c9f0d9' : ($isCur ? '#93c5fd' : '#e3eaf1');
+                                    $cl = $isDone ? '#067647' : ($isCur ? '#175cd3' : '#667788');
+                                ?>
+                                <div style="padding:7px 8px;border:1px solid <?= $bd ?>;border-radius:8px;background:<?= $bg ?>;color:<?= $cl ?>;font-size:.76rem;font-weight:700;text-align:center"><?= e($sLbl) ?></div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <dl class="summary-list">
+                        <div class="summary-row"><dt>Tiếp nhận / Odo</dt><dd><?= e(date('d/m/Y H:i', strtotime((string) $ticket['received_at']))) ?> · <strong><?= number_format((int) $ticket['mileage'], 0, ',', '.') ?> km</strong></dd></div>
+                        <?php if (!empty($ticket['completed_at'])): ?>
+                            <div class="summary-row"><dt>Hoàn thành lúc</dt><dd><?= e(date('d/m/Y H:i', strtotime((string) $ticket['completed_at']))) ?></dd></div>
+                        <?php endif; ?>
+                        <?php if (!empty($ticket['diagnosis'])): ?>
+                            <div class="summary-row"><dt>Chẩn đoán kỹ thuật</dt><dd><?= nl2br(e($ticket['diagnosis'])) ?></dd></div>
+                        <?php endif; ?>
+                        <?php if (!empty($ticket['result'])): ?>
+                            <div class="summary-row"><dt>Kết quả xử lý</dt><dd><?= nl2br(e($ticket['result'])) ?></dd></div>
+                        <?php endif; ?>
+                    </dl>
+
+                    <?php if ($ticketItemsList !== []): ?>
+                        <h3 style="margin:14px 0 8px;color:#123b5d;font-size:.96rem">Hạng mục sửa chữa &amp; chi phí (<?= e(number_format($ticketTotalCost, 0, ',', '.')) ?> ₫)</h3>
+                        <div style="overflow-x:auto;border:1px solid #e3eaf1;border-radius:10px;margin-bottom:14px">
+                            <table style="width:100%;min-width:520px;border-collapse:collapse;font-size:.86rem;text-align:left">
+                                <thead>
+                                    <tr style="background:#f8fafc;border-bottom:1px solid #e3eaf1">
+                                        <th style="padding:9px 10px">Hạng mục</th>
+                                        <th style="padding:9px 10px;text-align:center">SL</th>
+                                        <th style="padding:9px 10px;text-align:right">Thành tiền</th>
+                                        <th style="padding:9px 10px">Trạng thái</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($ticketItemsList as $tItem): ?>
+                                        <tr style="border-bottom:1px solid #edf1f5;<?= $tItem['status'] === 'skipped' ? 'opacity:.6;text-decoration:line-through' : '' ?>">
+                                            <td style="padding:9px 10px"><strong><?= e($tItem['item_name']) ?></strong></td>
+                                            <td style="padding:9px 10px;text-align:center"><?= (int) $tItem['quantity'] ?></td>
+                                            <td style="padding:9px 10px;text-align:right"><strong><?= number_format((float) $tItem['line_total'], 0, ',', '.') ?> ₫</strong></td>
+                                            <td style="padding:9px 10px"><?= e(($itemStatuses ?? [])[$tItem['status']] ?? $tItem['status']) ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($ticketHistoriesList !== []): ?>
+                        <details>
+                            <summary style="cursor:pointer;font-weight:700;color:#123b5d;font-size:.9rem">Nhật ký cập nhật tiến độ (<?= count($ticketHistoriesList) ?>)</summary>
+                            <ul style="margin:10px 0 0;padding-left:18px;color:#475569;font-size:.86rem">
+                                <?php foreach ($ticketHistoriesList as $hist): ?>
+                                    <li style="margin-bottom:6px">
+                                        <strong><?= e(date('d/m/Y H:i', strtotime((string) $hist['created_at']))) ?></strong> · <?= e($maintenanceStatuses[$hist['new_status']] ?? $hist['new_status']) ?>
+                                        <?php if (!empty($hist['description'])): ?> — <?= e($hist['description']) ?><?php endif; ?>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </details>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
             <?php if ($invoice !== null): ?>
                 <hr style="border:0;border-top:1px solid #edf1f5;margin:24px 0">
-                <h2>Hóa đơn &amp; Thanh toán</h2>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                    <h2 style="margin:0">Hóa đơn &amp; Thanh toán</h2>
+                    <a class="button secondary" style="min-height:36px;padding:0 12px;font-size:.84rem" href="<?= e(url('invoices/' . (int) $invoice['id'])) ?>">Xem &amp; In hóa đơn →</a>
+                </div>
                 <dl class="summary-list">
                     <div class="summary-row"><dt>Mã hóa đơn</dt><dd><strong><?= e($invoice['invoice_code']) ?></strong> · <span class="status <?= $invoice['status'] === 'paid' ? 'completed' : ($invoice['status'] === 'cancelled' ? 'cancelled' : '') ?>"><?= e($invoiceStatuses[$invoice['status']] ?? $invoice['status']) ?></span></dd></div>
                     <?php if ($invoiceDetails !== []): ?>
@@ -108,15 +209,18 @@ require __DIR__ . '/../../partials/customer-header.php';
                             </dd>
                         </div>
                     <?php endif; ?>
-                    <div class="summary-row"><dt>Tổng thanh toán</dt><dd><strong><?= e(number_format((float) $invoice['total_amount'], 0, ',', '.')) ?> ₫</strong> (Đã thanh toán: <?= e(number_format((float) $invoice['amount_paid'], 0, ',', '.')) ?> ₫)</dd></div>
+                    <div class="summary-row"><dt>Tạm tính / Giảm giá</dt><dd><?= e(number_format((float) $invoice['subtotal'], 0, ',', '.')) ?> ₫<?php if ((float) $invoice['discount'] > 0): ?> · Giảm -<?= e(number_format((float) $invoice['discount'], 0, ',', '.')) ?> ₫<?php endif; ?></dd></div>
+                    <div class="summary-row"><dt>Tổng thanh toán</dt><dd><strong><?= e(number_format((float) $invoice['total_amount'], 0, ',', '.')) ?> ₫</strong> (Đã thanh toán: <?= e(number_format((float) $invoice['amount_paid'], 0, ',', '.')) ?> ₫ · Còn lại: <?= e(number_format(max(0.0, (float) $invoice['total_amount'] - (float) $invoice['amount_paid']), 0, ',', '.')) ?> ₫)</dd></div>
                     <?php if ($payments !== []): ?>
                         <div class="summary-row">
                             <dt>Lịch sử giao dịch</dt>
                             <dd>
                                 <?php foreach ($payments as $pay): ?>
                                     <?= e($pay['payment_code']) ?> · <?= e($paymentMethods[$pay['payment_method']] ?? $pay['payment_method']) ?> · <strong><?= e(number_format((float) $pay['amount'], 0, ',', '.')) ?> ₫</strong>
+                                    · <?= e(($paymentStatuses ?? [])[$pay['status']] ?? $pay['status']) ?>
                                     <?= !empty($pay['paid_at']) ? ' (' . e(date('d/m/Y H:i', strtotime((string) $pay['paid_at']))) . ')' : '' ?><br>
                                 <?php endforeach; ?>
+                                <a href="<?= e(url('invoices#payments')) ?>" style="font-size:.84rem;font-weight:700;color:#2563eb">Xem tất cả lịch sử thanh toán →</a>
                             </dd>
                         </div>
                     <?php endif; ?>

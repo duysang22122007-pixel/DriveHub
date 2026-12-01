@@ -70,6 +70,10 @@ $customerHeaderGarage = is_array($garage ?? null)
             <?php if ($customerHeaderRole === 'customer' || $customerHeaderRole === 'admin'): ?>
                 <a href="<?= e($customerAppointmentsHref) ?>"<?= $activeCustomerNav === 'appointments' ? ' aria-current="page"' : '' ?>><?= $customerHeaderRole === 'admin' ? 'Quản lý lịch' : 'Lịch hẹn' ?></a>
             <?php endif; ?>
+            <?php if ($customerHeaderRole === 'customer'): ?>
+                <a href="<?= e(url('repairs')) ?>"<?= $activeCustomerNav === 'repairs' ? ' aria-current="page"' : '' ?>>Tiến độ</a>
+                <a href="<?= e(url('invoices')) ?>"<?= $activeCustomerNav === 'invoices' ? ' aria-current="page"' : '' ?>>Hóa đơn</a>
+            <?php endif; ?>
             <div class="customer-header-actions">
                 <a class="customer-nav-primary" href="<?= e($customerPrimaryHref) ?>"<?= $activeCustomerNav === 'vehicles' ? ' aria-current="page"' : '' ?>><?= e($customerPrimaryLabel) ?></a>
                 <?php if ($customerHeaderRole === 'customer' || $customerHeaderRole === 'admin'): ?>

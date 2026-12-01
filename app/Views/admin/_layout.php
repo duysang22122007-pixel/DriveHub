@@ -45,6 +45,7 @@ $adminNavGroups = [
     'Vận hành' => [
         ['key' => 'appointments', 'label' => 'Lịch hẹn', 'href' => url('admin/appointments'), 'icon' => 'calendar'],
         ['key' => 'tickets', 'label' => 'Phiếu sửa chữa', 'href' => url('admin/tickets'), 'icon' => 'ticket'],
+        ['key' => 'invoices', 'label' => 'Hóa đơn & Thanh toán', 'href' => url('admin/invoices'), 'icon' => 'review'],
         ['key' => 'completed-history', 'label' => 'Lịch sử đã hoàn thành', 'href' => url('admin/completed-history'), 'icon' => 'review'],
         ['key' => 'garage-schedule', 'label' => 'Lịch hoạt động gara', 'href' => url('admin/garage-schedule'), 'icon' => 'calendar'],
         ['key' => 'customers', 'label' => 'Khách hàng', 'href' => url('admin/customers'), 'icon' => 'customers'],

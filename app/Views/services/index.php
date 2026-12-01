@@ -267,7 +267,7 @@ require __DIR__ . '/../partials/customer-header.php';
                                 <?php endif; ?>
                             </div>
                             <div class="service-card-body">
-                                <span class="service-category"><?= e($service['category_name']) ?></span>
+                                <span class="service-category"><?= e($service['category_name']) ?><?php if (!empty($service['service_code'])): ?> · <?= e($service['service_code']) ?><?php endif; ?></span>
                                 <h3><a href="<?= e(url('services/' . (int) $service['id'])) ?>"><?= e($service['name']) ?></a></h3>
                                 <p><?= e($service['description'] ?: 'Dịch vụ chăm sóc và sửa chữa xe tại gara.') ?></p>
                                 <div class="service-meta">

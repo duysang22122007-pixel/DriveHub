@@ -219,7 +219,7 @@ require __DIR__ . '/../partials/customer-header.php';
             </nav>
             <div class="detail-hero-grid">
                 <div>
-                    <span class="detail-category"><?= e($service['category_name']) ?></span>
+                    <span class="detail-category"><?= e($service['category_name']) ?><?php if (!empty($service['service_code'])): ?> · Mã <?= e($service['service_code']) ?><?php endif; ?></span>
                     <h1><?= e($service['name']) ?></h1>
                     <p><?= e($service['description'] ?: 'Dịch vụ chăm sóc và sửa chữa xe tại gara.') ?></p>
                     <div class="detail-meta">
