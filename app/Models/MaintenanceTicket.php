@@ -188,7 +188,16 @@ final class MaintenanceTicket
      *     admin_id: int,
      *     mileage?: int,
      *     initial_condition?: string|null,
-     *     diagnosis?: string|null
+     *     diagnosis?: string|null,
+     *     items?: list<array{
+     *         service_id?: int|null,
+     *         item_name: string,
+     *         description?: string|null,
+     *         quantity?: int,
+     *         unit_price?: float,
+     *         note?: string|null
+     *     }>,
+     *     use_submitted_items?: bool
      * } $data
      */
     public function createTicket(array $data): int
@@ -202,6 +211,8 @@ final class MaintenanceTicket
         $diagnosis = isset($data['diagnosis']) && trim((string) $data['diagnosis']) !== ''
             ? trim((string) $data['diagnosis'])
             : null;
+        $useSubmittedItems = !empty($data['use_submitted_items']);
+        $submittedItems = is_array($data['items'] ?? null) ? $data['items'] : [];
 
         $this->pdo->beginTransaction();
         try {
@@ -275,31 +286,63 @@ final class MaintenanceTicket
             );
             $updApp->execute(['id' => $appointmentId]);
 
-            // 6. Sao chép các dịch vụ khách đã đặt từ appointment_details sang maintenance_details
-            $servStmt = $this->pdo->prepare(
-                'SELECT service_id, service_name, price, quantity FROM appointment_details WHERE appointment_id = :app_id'
-            );
-            $servStmt->execute(['app_id' => $appointmentId]);
-            $bookedServices = $servStmt->fetchAll(PDO::FETCH_ASSOC);
-
-            if (!empty($bookedServices)) {
-                $insItem = $this->pdo->prepare(
-                    'INSERT INTO maintenance_details (ticket_id, service_id, item_name, quantity, unit_price, status)
-                     VALUES (:ticket_id, :service_id, :item_name, :quantity, :unit_price, :status)'
+            // 6. Thêm dịch vụ/hạng mục vào maintenance_details
+            $addedItemCount = 0;
+            if ($useSubmittedItems) {
+                $normalizedItems = $this->normalizeSubmittedTicketItems($submittedItems);
+                if ($normalizedItems !== []) {
+                    $insItem = $this->pdo->prepare(
+                        'INSERT INTO maintenance_details
+                            (ticket_id, service_id, item_name, description, quantity, unit_price, status, note)
+                         VALUES
+                            (:ticket_id, :service_id, :item_name, :description, :quantity, :unit_price, :status, :note)'
+                    );
+                    foreach ($normalizedItems as $item) {
+                        $insItem->execute([
+                            'ticket_id' => $ticketId,
+                            'service_id' => $item['service_id'],
+                            'item_name' => $item['item_name'],
+                            'description' => $item['description'],
+                            'quantity' => $item['quantity'],
+                            'unit_price' => $item['unit_price'],
+                            'status' => 'pending',
+                            'note' => $item['note'],
+                        ]);
+                        $addedItemCount++;
+                    }
+                }
+            } else {
+                // Sao chép các dịch vụ khách đã đặt từ appointment_details sang maintenance_details
+                $servStmt = $this->pdo->prepare(
+                    'SELECT service_id, service_name, price, quantity FROM appointment_details WHERE appointment_id = :app_id'
                 );
-                foreach ($bookedServices as $serv) {
-                    $insItem->execute([
-                        'ticket_id' => $ticketId,
-                        'service_id' => $serv['service_id'],
-                        'item_name' => $serv['service_name'],
-                        'quantity' => max(1, (int) $serv['quantity']),
-                        'unit_price' => (float) $serv['price'],
-                        'status' => 'pending',
-                    ]);
+                $servStmt->execute(['app_id' => $appointmentId]);
+                $bookedServices = $servStmt->fetchAll(PDO::FETCH_ASSOC);
+
+                if (!empty($bookedServices)) {
+                    $insItem = $this->pdo->prepare(
+                        'INSERT INTO maintenance_details (ticket_id, service_id, item_name, quantity, unit_price, status)
+                         VALUES (:ticket_id, :service_id, :item_name, :quantity, :unit_price, :status)'
+                    );
+                    foreach ($bookedServices as $serv) {
+                        $insItem->execute([
+                            'ticket_id' => $ticketId,
+                            'service_id' => $serv['service_id'],
+                            'item_name' => $serv['service_name'],
+                            'quantity' => max(1, (int) $serv['quantity']),
+                            'unit_price' => (float) $serv['price'],
+                            'status' => 'pending',
+                        ]);
+                        $addedItemCount++;
+                    }
                 }
             }
 
             // 7. Ghi nhận lịch sử tiếp nhận
+            $historyDescription = 'Tiếp nhận xe tại gara và khởi tạo phiếu sửa chữa ' . $ticketCode
+                . ' (Số km: ' . number_format($mileage, 0, ',', '.') . ' km'
+                . ($addedItemCount > 0 ? ', ' . $addedItemCount . ' dịch vụ/hạng mục' : '')
+                . ')';
             $insHist = $this->pdo->prepare(
                 'INSERT INTO maintenance_histories (ticket_id, admin_id, old_status, new_status, description, created_at)
                  VALUES (:ticket_id, :admin_id, NULL, :new_status, :description, NOW())'
@@ -308,7 +351,7 @@ final class MaintenanceTicket
                 'ticket_id' => $ticketId,
                 'admin_id' => $adminId,
                 'new_status' => 'received',
-                'description' => 'Tiếp nhận xe tại gara và khởi tạo phiếu sửa chữa ' . $ticketCode . ' (Số km: ' . number_format($mileage, 0, ',', '.') . ' km)',
+                'description' => $historyDescription,
             ]);
 
             $this->pdo->commit();
@@ -579,7 +622,7 @@ final class MaintenanceTicket
     public function listAppointmentsReadyForTicket(): array
     {
         $stmt = $this->pdo->query(
-            "SELECT a.id, a.appointment_code, a.appointment_date, a.appointment_time, a.status,
+            "SELECT a.id, a.appointment_code, a.appointment_date, a.appointment_time, a.status, a.note,
                     u.full_name, u.phone,
                     v.model, v.license_plate, v.current_mileage,
                     b.name AS brand_name
@@ -594,5 +637,178 @@ final class MaintenanceTicket
         );
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Lấy thông tin lịch hẹn đủ điều kiện lập phiếu sửa chữa
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findAppointmentReadyForTicket(int $appointmentId): ?array
+    {
+        if ($appointmentId < 1) {
+            return null;
+        }
+
+        $stmt = $this->pdo->prepare(
+            "SELECT a.id, a.appointment_code, a.appointment_date, a.appointment_time, a.status, a.note,
+                    u.full_name, u.phone,
+                    v.model, v.license_plate, v.current_mileage,
+                    b.name AS brand_name
+             FROM appointments AS a
+             INNER JOIN users AS u ON u.id = a.user_id
+             INNER JOIN vehicles AS v ON v.id = a.vehicle_id
+             INNER JOIN vehicle_brands AS b ON b.id = v.brand_id
+             LEFT JOIN maintenance_tickets AS t ON t.appointment_id = a.id
+             WHERE a.id = :id
+               AND t.id IS NULL
+               AND a.status IN ('confirmed', 'checked_in')
+             LIMIT 1"
+        );
+        $stmt->execute(['id' => $appointmentId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * Lấy danh sách dịch vụ khách đã đặt theo từng lịch hẹn
+     *
+     * @param list<int> $appointmentIds
+     * @return array<int, list<array{service_id: int, service_name: string, price: float, quantity: int}>>
+     */
+    public function getAppointmentServicesMap(array $appointmentIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $appointmentIds),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $placeholders = [];
+        $params = [];
+        foreach ($ids as $index => $id) {
+            $key = 'app_' . $index;
+            $placeholders[] = ':' . $key;
+            $params[$key] = $id;
+        }
+
+        $stmt = $this->pdo->prepare(
+            'SELECT appointment_id, service_id, service_name, price, quantity
+             FROM appointment_details
+             WHERE appointment_id IN (' . implode(', ', $placeholders) . ')
+             ORDER BY id ASC'
+        );
+        $stmt->execute($params);
+
+        $map = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $appId = (int) $row['appointment_id'];
+            $map[$appId][] = [
+                'service_id' => (int) $row['service_id'],
+                'service_name' => (string) $row['service_name'],
+                'price' => (float) $row['price'],
+                'quantity' => max(1, (int) $row['quantity']),
+            ];
+        }
+
+        return $map;
+    }
+
+    /**
+     * Chuẩn hóa và kiểm tra danh sách dịch vụ/hạng mục gửi lên khi khởi tạo phiếu
+     *
+     * @param list<mixed> $rawItems
+     * @return list<array{
+     *     service_id: int|null,
+     *     item_name: string,
+     *     description: string|null,
+     *     quantity: int,
+     *     unit_price: float,
+     *     note: string|null
+     * }>
+     */
+    private function normalizeSubmittedTicketItems(array $rawItems): array
+    {
+        $serviceIds = [];
+        foreach ($rawItems as $rawItem) {
+            if (!is_array($rawItem)) {
+                continue;
+            }
+            $sid = (int) ($rawItem['service_id'] ?? 0);
+            if ($sid > 0) {
+                $serviceIds[] = $sid;
+            }
+        }
+        $serviceIds = array_values(array_unique($serviceIds));
+
+        $catalogById = [];
+        if ($serviceIds !== []) {
+            $placeholders = [];
+            $params = [];
+            foreach ($serviceIds as $index => $sid) {
+                $key = 'sid_' . $index;
+                $placeholders[] = ':' . $key;
+                $params[$key] = $sid;
+            }
+            $stmt = $this->pdo->prepare(
+                'SELECT id, name, price FROM services WHERE id IN (' . implode(', ', $placeholders) . ')'
+            );
+            $stmt->execute($params);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $catalogById[(int) $row['id']] = [
+                    'name' => (string) $row['name'],
+                    'price' => (float) $row['price'],
+                ];
+            }
+        }
+
+        $normalized = [];
+        foreach ($rawItems as $rawItem) {
+            if (!is_array($rawItem)) {
+                continue;
+            }
+
+            $sid = (int) ($rawItem['service_id'] ?? 0);
+            $validServiceId = ($sid > 0 && isset($catalogById[$sid])) ? $sid : null;
+            $itemName = trim((string) ($rawItem['item_name'] ?? ''));
+
+            if ($itemName === '' && $validServiceId !== null) {
+                $itemName = $catalogById[$validServiceId]['name'];
+            }
+            if ($itemName === '') {
+                continue;
+            }
+
+            if (function_exists('mb_substr')) {
+                $itemName = mb_substr($itemName, 0, 150, 'UTF-8');
+            } else {
+                $itemName = substr($itemName, 0, 150);
+            }
+
+            $description = isset($rawItem['description']) && trim((string) $rawItem['description']) !== ''
+                ? trim((string) $rawItem['description'])
+                : null;
+            $note = isset($rawItem['note']) && trim((string) $rawItem['note']) !== ''
+                ? trim((string) $rawItem['note'])
+                : null;
+            $quantity = max(1, (int) ($rawItem['quantity'] ?? 1));
+            $rawPrice = $rawItem['unit_price'] ?? ($validServiceId !== null ? $catalogById[$validServiceId]['price'] : 0.0);
+            $unitPrice = max(0.0, (float) $rawPrice);
+
+            $normalized[] = [
+                'service_id' => $validServiceId,
+                'item_name' => $itemName,
+                'description' => $description,
+                'quantity' => $quantity,
+                'unit_price' => $unitPrice,
+                'note' => $note,
+            ];
+        }
+
+        return $normalized;
     }
 }
