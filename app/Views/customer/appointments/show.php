@@ -80,11 +80,15 @@ require __DIR__ . '/../../partials/customer-header.php';
                 <div class="summary-row">
                     <dt>Dịch vụ</dt>
                     <dd>
-                        <?php if ($services === []): ?>Chưa chọn dịch vụ; gara sẽ liên hệ làm rõ nhu cầu.<?php else: ?>
+                        <?php $hasOtherServiceNote = is_string($appointment['note'] ?? null) && str_contains($appointment['note'], 'Dịch vụ khác'); ?>
+                        <?php if ($services === []): ?>
+                            <?= $hasOtherServiceNote ? 'Dịch vụ khác (xem mô tả ở mục Ghi chú bên dưới).' : 'Chưa chọn dịch vụ; gara sẽ liên hệ làm rõ nhu cầu.' ?>
+                        <?php else: ?>
                             <?php foreach ($services as $service): ?>
                                 <?= e($service['service_name']) ?> · <?= (float) $service['price'] > 0 ? 'Từ ' . e(number_format((float) $service['price'], 0, ',', '.')) . ' ₫' : 'Chưa có giá tham khảo' ?>
                                 <?= (int) $service['quantity'] > 1 ? '× ' . (int) $service['quantity'] : '' ?><br>
                             <?php endforeach; ?>
+                            <?php if ($hasOtherServiceNote): ?>+ Dịch vụ khác (xem mô tả ở mục Ghi chú)<br><?php endif; ?>
                         <?php endif; ?>
                     </dd>
                 </div>
