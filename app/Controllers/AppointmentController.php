@@ -12,6 +12,7 @@ use App\Core\Validator;
 use App\Models\Appointment;
 use App\Models\GarageSchedule;
 use App\Models\Invoice;
+use App\Models\MaintenanceTicket;
 use App\Models\Review;
 use App\Models\Service;
 use App\Models\User;
@@ -206,6 +207,10 @@ final class AppointmentController extends Controller
         }
 
         $user = (new User($pdo))->findById($customerId);
+        $ticketModel = new MaintenanceTicket($pdo);
+        $ticket = $ticketModel->findForCustomerByAppointment($appointmentId, $customerId);
+        $ticketItems = $ticket !== null ? $ticketModel->getItems((int) $ticket['id']) : [];
+        $ticketHistories = $ticket !== null ? $ticketModel->getHistories((int) $ticket['id']) : [];
         $invoiceModel = new Invoice($pdo);
         $invoice = $invoiceModel->findByAppointmentId($appointmentId);
         $invoiceDetails = $invoice !== null ? $invoiceModel->getDetails((int) $invoice['id']) : [];
@@ -220,11 +225,16 @@ final class AppointmentController extends Controller
             'services' => $catalog->details($appointmentId),
             'customer' => $user,
             'garage' => $this->garage,
+            'ticket' => $ticket,
+            'ticketItems' => $ticketItems,
+            'ticketHistories' => $ticketHistories,
+            'itemStatuses' => MaintenanceTicket::ITEM_STATUS_LABELS,
             'invoice' => $invoice,
             'invoiceDetails' => $invoiceDetails,
             'payments' => $payments,
             'invoiceStatuses' => Invoice::STATUS_LABELS,
             'paymentMethods' => Invoice::PAYMENT_METHOD_LABELS,
+            'paymentStatuses' => Invoice::PAYMENT_STATUS_LABELS,
             'review' => $review,
             'reviewRequestSentAt' => $reviewRequestSentAt,
             'appointmentTypeLabels' => $this->appointmentTypeLabels(),

@@ -23,16 +23,20 @@ final class AdminServiceController extends Controller
 
     public function index(Request $request): Response
     {
+        $keywordInput = $request->input('q', '');
+        $keyword = is_string($keywordInput) ? trim($keywordInput) : '';
+
         $model = new Service(Database::connection($this->databaseConfig));
         $categories = $model->adminCategories();
         $servicesByCategory = [];
-        foreach ($model->adminServices() as $service) {
+        foreach ($model->adminServices($keyword) as $service) {
             $servicesByCategory[(int) $service['category_id']][] = $service;
         }
 
         return $this->view('admin/services/index', [
             'categories' => $categories,
             'servicesByCategory' => $servicesByCategory,
+            'keyword' => $keyword,
             'success' => flash('success'),
             'error' => flash('error'),
         ]);
@@ -84,8 +88,11 @@ final class AdminServiceController extends Controller
         $categoryId = $this->positiveId($parameters['id'] ?? null);
         $name = $request->input('name');
         $description = $request->input('description', '');
+        $statusInput = $request->input('status', '1');
+        $status = $statusInput === '0' ? 0 : ($statusInput === '1' ? 1 : null);
         if (
             $categoryId === null
+            || $status === null
             || !is_string($name)
             || !$this->validLength(trim($name), 1, 150)
             || !is_string($description)
@@ -100,7 +107,8 @@ final class AdminServiceController extends Controller
             (new Service(Database::connection($this->databaseConfig)))->saveCategory(
                 $categoryId,
                 trim($name),
-                trim($description) === '' ? null : trim($description)
+                trim($description) === '' ? null : trim($description),
+                $status
             );
         } catch (InvalidArgumentException $exception) {
             flash('error', $exception->getMessage());
@@ -119,6 +127,28 @@ final class AdminServiceController extends Controller
         }
 
         flash('success', 'Đã cập nhật nhóm dịch vụ.');
+
+        return Response::redirect(url('admin/services'));
+    }
+
+    /**
+     * @param array<string, string> $parameters
+     */
+    public function toggleCategoryStatus(Request $request, array $parameters): Response
+    {
+        $categoryId = $this->positiveId($parameters['id'] ?? null);
+        if ($categoryId === null) {
+            flash('error', 'Mã nhóm dịch vụ không hợp lệ.');
+
+            return Response::redirect(url('admin/services'));
+        }
+
+        $next = (new Service(Database::connection($this->databaseConfig)))->toggleCategoryStatus($categoryId);
+        if ($next === null) {
+            flash('error', 'Không tìm thấy nhóm dịch vụ.');
+        } else {
+            flash('success', $next === 1 ? 'Đã hiện lại nhóm dịch vụ.' : 'Đã ẩn nhóm dịch vụ khỏi danh mục công khai.');
+        }
 
         return Response::redirect(url('admin/services'));
     }
@@ -189,12 +219,78 @@ final class AdminServiceController extends Controller
             $found = (new Service(Database::connection($this->databaseConfig)))->deactivateService($serviceId);
         } catch (PDOException $exception) {
             error_log('Service deactivation failed: ' . $exception->getMessage());
-            flash('error', 'Không thể ngừng dịch vụ do lỗi cơ sở dữ liệu.');
+            flash('error', 'Không thể ẩn dịch vụ do lỗi cơ sở dữ liệu.');
 
             return Response::redirect(url('admin/services'));
         }
 
-        flash($found ? 'success' : 'error', $found ? 'Đã ngừng dịch vụ; dữ liệu lịch sử được giữ nguyên.' : 'Không tìm thấy dịch vụ.');
+        flash($found ? 'success' : 'error', $found ? 'Đã ẩn dịch vụ; dữ liệu lịch sử được giữ nguyên.' : 'Không tìm thấy dịch vụ.');
+
+        return Response::redirect(url('admin/services'));
+    }
+
+    /**
+     * @param array<string, string> $parameters
+     */
+    public function toggleStatus(Request $request, array $parameters): Response
+    {
+        $serviceId = $this->positiveId($parameters['id'] ?? null);
+        if ($serviceId === null) {
+            flash('error', 'Mã dịch vụ không hợp lệ.');
+
+            return Response::redirect(url('admin/services'));
+        }
+
+        $next = (new Service(Database::connection($this->databaseConfig)))->toggleServiceStatus($serviceId);
+        if ($next === null) {
+            flash('error', 'Không tìm thấy dịch vụ.');
+        } else {
+            flash('success', $next === 'active' ? 'Đã hiển thị lại dịch vụ.' : 'Đã ẩn dịch vụ khỏi trang khách hàng.');
+        }
+
+        return Response::redirect(url('admin/services'));
+    }
+
+    /**
+     * @param array<string, string> $parameters
+     */
+    public function destroy(Request $request, array $parameters): Response
+    {
+        $serviceId = $this->positiveId($parameters['id'] ?? null);
+        if ($serviceId === null) {
+            flash('error', 'Mã dịch vụ không hợp lệ.');
+
+            return Response::redirect(url('admin/services'));
+        }
+
+        try {
+            (new Service(Database::connection($this->databaseConfig)))->deleteServicePermanently($serviceId);
+            flash('success', 'Đã xóa vĩnh viễn dịch vụ khỏi danh mục.');
+        } catch (InvalidArgumentException $exception) {
+            flash('error', $exception->getMessage());
+        } catch (PDOException $exception) {
+            error_log('Service permanent delete failed: ' . $exception->getMessage());
+            flash('error', 'Không thể xóa dịch vụ do đang liên kết với dữ liệu lịch sử.');
+        }
+
+        return Response::redirect(url('admin/services'));
+    }
+
+    /**
+     * @param array<string, string> $parameters
+     */
+    public function updatePrice(Request $request, array $parameters): Response
+    {
+        $serviceId = $this->positiveId($parameters['id'] ?? null);
+        $price = $request->input('price');
+        if ($serviceId === null || !is_string($price) || preg_match('/\A\d{1,10}(?:\.\d{1,2})?\z/', $price) !== 1) {
+            flash('error', 'Giá dịch vụ không hợp lệ.');
+
+            return Response::redirect(url('admin/services'));
+        }
+
+        $found = (new Service(Database::connection($this->databaseConfig)))->updateServicePrice($serviceId, $price);
+        flash($found ? 'success' : 'error', $found ? 'Đã cập nhật giá dịch vụ.' : 'Không tìm thấy dịch vụ.');
 
         return Response::redirect(url('admin/services'));
     }
@@ -241,6 +337,8 @@ final class AdminServiceController extends Controller
     private function saveService(Request $request, ?int $serviceId): Response
     {
         $categoryId = $this->positiveId($request->input('category_id'));
+        $rawCode = $request->input('service_code', '');
+        $serviceCode = is_string($rawCode) ? strtoupper(trim($rawCode)) : '';
         $name = $request->input('name');
         $description = $request->input('description', '');
         $price = $request->input('price');
@@ -249,6 +347,7 @@ final class AdminServiceController extends Controller
 
         if (
             $categoryId === null
+            || ($serviceCode !== '' && preg_match('/\A[A-Z0-9][A-Z0-9_-]{1,39}\z/', $serviceCode) !== 1)
             || !is_string($name)
             || !$this->validLength(trim($name), 1, 150)
             || !is_string($description)
@@ -261,7 +360,7 @@ final class AdminServiceController extends Controller
             || !is_string($status)
             || !in_array($status, ['active', 'inactive'], true)
         ) {
-            flash('error', 'Thông tin dịch vụ không hợp lệ; vui lòng kiểm tra tên, giá, thời lượng và trạng thái.');
+            flash('error', 'Thông tin dịch vụ không hợp lệ; vui lòng kiểm tra mã dịch vụ (2-40 ký tự chữ/số/-/_), tên, giá, thời lượng và trạng thái.');
 
             return Response::redirect(url('admin/services'));
         }
@@ -270,6 +369,7 @@ final class AdminServiceController extends Controller
             (new Service(Database::connection($this->databaseConfig)))->saveService(
                 $serviceId,
                 $categoryId,
+                $serviceCode === '' ? null : $serviceCode,
                 trim($name),
                 trim($description) === '' ? null : trim($description),
                 $price,
@@ -282,7 +382,10 @@ final class AdminServiceController extends Controller
             return Response::redirect(url('admin/services'));
         } catch (PDOException $exception) {
             if ($exception->getCode() === '23000') {
-                flash('error', 'Dịch vụ trùng tên với một dịch vụ khác trong nhóm này.');
+                $message = str_contains($exception->getMessage(), 'uq_services_code')
+                    ? 'Mã dịch vụ này đã tồn tại trong hệ thống.'
+                    : 'Dịch vụ trùng tên hoặc mã với một dịch vụ khác.';
+                flash('error', $message);
 
                 return Response::redirect(url('admin/services'));
             }

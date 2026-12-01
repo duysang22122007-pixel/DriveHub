@@ -23,6 +23,13 @@ final class Invoice
         'online' => 'Thanh toán trực tuyến',
     ];
 
+    public const PAYMENT_STATUS_LABELS = [
+        'pending' => 'Chờ xác nhận',
+        'success' => 'Thành công',
+        'failed' => 'Thất bại',
+        'refunded' => 'Đã hoàn tiền',
+    ];
+
     public function __construct(private readonly PDO $pdo)
     {
     }
@@ -257,16 +264,20 @@ final class Invoice
      * Ghi nhận thanh toán cho hóa đơn của phiếu sửa chữa.
      * Khi hóa đơn chuyển sang trạng thái 'paid', tự động gửi biểu mẫu đánh giá tới khách hàng.
      *
-     * @return array{invoice_status: string, review_sent: bool}
+     * @return array{invoice_status: string, payment_status: string, review_sent: bool}
      */
     public function recordPayment(
         int $ticketId,
         string $paymentMethod,
         float $amount,
-        ?string $transactionCode = null
+        ?string $transactionCode = null,
+        string $paymentStatus = 'success'
     ): array {
         if (!array_key_exists($paymentMethod, self::PAYMENT_METHOD_LABELS)) {
             throw new InvalidArgumentException('Phương thức thanh toán không hợp lệ.');
+        }
+        if (!in_array($paymentStatus, ['pending', 'success'], true)) {
+            throw new InvalidArgumentException('Trạng thái thanh toán khởi tạo không hợp lệ.');
         }
         if ($amount <= 0) {
             throw new InvalidArgumentException('Số tiền thanh toán phải lớn hơn 0.');
@@ -310,10 +321,11 @@ final class Invoice
 
             $paymentCode = 'TT-' . date('ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
             $insPay = $this->pdo->prepare(
-                "INSERT INTO payments
+                'INSERT INTO payments
                     (invoice_id, payment_code, payment_method, provider, transaction_code, amount, status, paid_at)
                  VALUES
-                    (:invoice_id, :payment_code, :payment_method, :provider, :transaction_code, :amount, 'success', NOW())"
+                    (:invoice_id, :payment_code, :payment_method, :provider, :transaction_code, :amount, :status, '
+                    . ($paymentStatus === 'success' ? 'NOW()' : 'NULL') . ')'
             );
             $insPay->execute([
                 'invoice_id' => $invoiceId,
@@ -322,30 +334,17 @@ final class Invoice
                 'provider' => $paymentMethod === 'cash' ? 'Gara' : ($paymentMethod === 'bank_transfer' ? 'Ngân hàng' : 'Online'),
                 'transaction_code' => $trimmedTxCode !== '' ? $trimmedTxCode : null,
                 'amount' => $paidNow,
+                'status' => $paymentStatus,
             ]);
 
-            $newAmountPaid = round($currentPaid + $paidNow, 2);
-            $newStatus = $newAmountPaid >= $totalAmount ? 'paid' : 'partial';
-
-            $updInv = $this->pdo->prepare(
-                'UPDATE invoices SET amount_paid = :amount_paid, status = :status WHERE id = :id'
-            );
-            $updInv->execute([
-                'amount_paid' => $newAmountPaid,
-                'status' => $newStatus,
-                'id' => $invoiceId,
-            ]);
-
-            $reviewSent = false;
-            if ($newStatus === 'paid') {
-                $reviewSent = $this->createReviewNotificationIfNeeded($ticketId);
-            }
+            $syncResult = $this->recalculateInvoicePaymentTotals($invoiceId, $ticketId, $totalAmount);
 
             $this->pdo->commit();
 
             return [
-                'invoice_status' => $newStatus,
-                'review_sent' => $reviewSent,
+                'invoice_status' => $syncResult['invoice_status'],
+                'payment_status' => $paymentStatus,
+                'review_sent' => $syncResult['review_sent'],
             ];
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
@@ -353,6 +352,404 @@ final class Invoice
             }
             throw $e;
         }
+    }
+
+    /**
+     * Cập nhật trạng thái một giao dịch thanh toán và tự động đồng bộ lại trạng thái hóa đơn.
+     *
+     * @return array{invoice_id: int, ticket_id: int, invoice_status: string, payment_status: string, amount_paid: float, review_sent: bool}
+     */
+    public function updatePaymentStatus(
+        int $paymentId,
+        string $newStatus,
+        ?int $expectedTicketId = null,
+        ?int $expectedInvoiceId = null
+    ): array {
+        if ($paymentId < 1 || !array_key_exists($newStatus, self::PAYMENT_STATUS_LABELS)) {
+            throw new InvalidArgumentException('Trạng thái thanh toán không hợp lệ.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare(
+                'SELECT p.id, p.invoice_id, p.status, p.amount, p.paid_at,
+                        inv.ticket_id, inv.total_amount, inv.status AS invoice_status
+                 FROM payments AS p
+                 INNER JOIN invoices AS inv ON inv.id = p.invoice_id
+                 WHERE p.id = :payment_id
+                 LIMIT 1 FOR UPDATE'
+            );
+            $stmt->execute(['payment_id' => $paymentId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$row) {
+                throw new InvalidArgumentException('Không tìm thấy giao dịch thanh toán.');
+            }
+
+            $invoiceId = (int) $row['invoice_id'];
+            $ticketId = (int) $row['ticket_id'];
+            if ($expectedTicketId !== null && $ticketId !== $expectedTicketId) {
+                throw new InvalidArgumentException('Giao dịch không thuộc phiếu sửa chữa này.');
+            }
+            if ($expectedInvoiceId !== null && $invoiceId !== $expectedInvoiceId) {
+                throw new InvalidArgumentException('Giao dịch không thuộc hóa đơn này.');
+            }
+            if ($row['invoice_status'] === 'cancelled') {
+                throw new InvalidArgumentException('Hóa đơn đã hủy, không thể cập nhật trạng thái thanh toán.');
+            }
+
+            $updPay = $this->pdo->prepare(
+                'UPDATE payments
+                 SET status = :status,
+                     paid_at = CASE WHEN :paid_flag = 1 THEN COALESCE(paid_at, NOW()) ELSE NULL END
+                 WHERE id = :id'
+            );
+            $updPay->execute([
+                'status' => $newStatus,
+                'paid_flag' => $newStatus === 'success' ? 1 : 0,
+                'id' => $paymentId,
+            ]);
+
+            $syncResult = $this->recalculateInvoicePaymentTotals($invoiceId, $ticketId, (float) $row['total_amount']);
+
+            $this->pdo->commit();
+
+            return [
+                'invoice_id' => $invoiceId,
+                'ticket_id' => $ticketId,
+                'invoice_status' => $syncResult['invoice_status'],
+                'payment_status' => $newStatus,
+                'amount_paid' => $syncResult['amount_paid'],
+                'review_sent' => $syncResult['review_sent'],
+            ];
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Hủy hoặc khôi phục hóa đơn chưa phát sinh thanh toán thành công.
+     */
+    public function updateInvoiceStatus(int $invoiceId, string $newStatus): string
+    {
+        if ($invoiceId < 1 || !in_array($newStatus, ['cancelled', 'unpaid'], true)) {
+            throw new InvalidArgumentException('Trạng thái hóa đơn không hợp lệ.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare(
+                'SELECT id, ticket_id, total_amount, amount_paid, status
+                 FROM invoices
+                 WHERE id = :id
+                 LIMIT 1 FOR UPDATE'
+            );
+            $stmt->execute(['id' => $invoiceId]);
+            $invoice = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$invoice) {
+                throw new InvalidArgumentException('Không tìm thấy hóa đơn.');
+            }
+
+            $paidSumStmt = $this->pdo->prepare(
+                "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE invoice_id = :invoice_id AND status = 'success'"
+            );
+            $paidSumStmt->execute(['invoice_id' => $invoiceId]);
+            $paidSum = round((float) $paidSumStmt->fetchColumn(), 2);
+
+            if ($newStatus === 'cancelled') {
+                if ($paidSum > 0) {
+                    throw new InvalidArgumentException('Hóa đơn đã có giao dịch thanh toán thành công, hãy hoàn tiền các giao dịch trước khi hủy.');
+                }
+                $this->pdo->prepare("UPDATE invoices SET status = 'cancelled', amount_paid = 0.00 WHERE id = :id")
+                    ->execute(['id' => $invoiceId]);
+                $finalStatus = 'cancelled';
+            } else {
+                $syncResult = $this->recalculateInvoicePaymentTotals($invoiceId, (int) $invoice['ticket_id'], (float) $invoice['total_amount']);
+                $finalStatus = $syncResult['invoice_status'];
+            }
+
+            $this->pdo->commit();
+
+            return $finalStatus;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @return array{invoice_status: string, amount_paid: float, review_sent: bool}
+     */
+    private function recalculateInvoicePaymentTotals(int $invoiceId, int $ticketId, float $totalAmount): array
+    {
+        $sumStmt = $this->pdo->prepare(
+            "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE invoice_id = :invoice_id AND status = 'success'"
+        );
+        $sumStmt->execute(['invoice_id' => $invoiceId]);
+        $amountPaid = round((float) $sumStmt->fetchColumn(), 2);
+
+        if ($totalAmount <= 0 || $amountPaid >= $totalAmount) {
+            $invoiceStatus = 'paid';
+        } elseif ($amountPaid > 0) {
+            $invoiceStatus = 'partial';
+        } else {
+            $invoiceStatus = 'unpaid';
+        }
+
+        $this->pdo->prepare('UPDATE invoices SET amount_paid = :amount_paid, status = :status WHERE id = :id')
+            ->execute([
+                'amount_paid' => $amountPaid,
+                'status' => $invoiceStatus,
+                'id' => $invoiceId,
+            ]);
+
+        $reviewSent = false;
+        if ($invoiceStatus === 'paid') {
+            $reviewSent = $this->createReviewNotificationIfNeeded($ticketId);
+        }
+
+        return [
+            'invoice_status' => $invoiceStatus,
+            'amount_paid' => $amountPaid,
+            'review_sent' => $reviewSent,
+        ];
+    }
+
+    /**
+     * @return array{total_count: int, paid_count: int, unpaid_or_partial_count: int, total_billed: float, total_collected: float}
+     */
+    public function adminSummary(): array
+    {
+        $row = $this->pdo->query(
+            "SELECT COUNT(*) AS total_count,
+                    SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid_count,
+                    SUM(CASE WHEN status IN ('unpaid', 'partial') THEN 1 ELSE 0 END) AS unpaid_or_partial_count,
+                    COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN total_amount ELSE 0 END), 0) AS total_billed,
+                    COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN amount_paid ELSE 0 END), 0) AS total_collected
+             FROM invoices"
+        )->fetch(PDO::FETCH_ASSOC);
+
+        return [
+            'total_count' => (int) ($row['total_count'] ?? 0),
+            'paid_count' => (int) ($row['paid_count'] ?? 0),
+            'unpaid_or_partial_count' => (int) ($row['unpaid_or_partial_count'] ?? 0),
+            'total_billed' => (float) ($row['total_billed'] ?? 0),
+            'total_collected' => (float) ($row['total_collected'] ?? 0),
+        ];
+    }
+
+    /**
+     * @return array{items: list<array<string, mixed>>, total: int}
+     */
+    public function adminPage(
+        string $keyword = '',
+        ?string $status = null,
+        ?string $fromDate = null,
+        ?string $toDate = null,
+        int $page = 1,
+        int $perPage = 20
+    ): array {
+        $perPage = max(1, min($perPage, 100));
+        $conditions = [];
+        $parameters = [];
+
+        $trimmed = trim($keyword);
+        if ($trimmed !== '') {
+            $conditions[] = '(inv.invoice_code LIKE :kw_inv OR t.ticket_code LIKE :kw_tkt OR u.full_name LIKE :kw_name OR u.phone LIKE :kw_phone OR v.license_plate LIKE :kw_plate)';
+            $kw = '%' . $trimmed . '%';
+            $parameters['kw_inv'] = $kw;
+            $parameters['kw_tkt'] = $kw;
+            $parameters['kw_name'] = $kw;
+            $parameters['kw_phone'] = $kw;
+            $parameters['kw_plate'] = $kw;
+        }
+        if ($status !== null && array_key_exists($status, self::STATUS_LABELS)) {
+            $conditions[] = 'inv.status = :status';
+            $parameters['status'] = $status;
+        }
+        if ($fromDate !== null && $fromDate !== '') {
+            $conditions[] = 'DATE(inv.created_at) >= :from_date';
+            $parameters['from_date'] = $fromDate;
+        }
+        if ($toDate !== null && $toDate !== '') {
+            $conditions[] = 'DATE(inv.created_at) <= :to_date';
+            $parameters['to_date'] = $toDate;
+        }
+
+        $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
+        $joins = ' FROM invoices AS inv
+                   INNER JOIN maintenance_tickets AS t ON t.id = inv.ticket_id
+                   INNER JOIN appointments AS a ON a.id = t.appointment_id
+                   INNER JOIN vehicles AS v ON v.id = t.vehicle_id
+                   INNER JOIN vehicle_brands AS b ON b.id = v.brand_id
+                   INNER JOIN users AS u ON u.id = v.user_id';
+
+        $countStmt = $this->pdo->prepare('SELECT COUNT(*)' . $joins . $where);
+        $countStmt->execute($parameters);
+        $total = (int) $countStmt->fetchColumn();
+
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $effectivePage = min(max(1, $page), $lastPage);
+        $offset = ($effectivePage - 1) * $perPage;
+
+        $sql = 'SELECT inv.*, t.ticket_code, t.status AS ticket_status, t.appointment_id,
+                       a.appointment_code, v.model, v.license_plate, b.name AS brand_name,
+                       u.full_name AS customer_name, u.phone AS customer_phone,
+                       (SELECT COUNT(*) FROM payments AS p WHERE p.invoice_id = inv.id) AS payment_count'
+            . $joins
+            . $where
+            . ' ORDER BY inv.created_at DESC, inv.id DESC LIMIT :limit OFFSET :offset';
+
+        $stmt = $this->pdo->prepare($sql);
+        foreach ($parameters as $name => $value) {
+            $stmt->bindValue($name, $value, PDO::PARAM_STR);
+        }
+        $stmt->bindValue('limit', $perPage, PDO::PARAM_INT);
+        $stmt->bindValue('offset', $offset, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return [
+            'items' => $stmt->fetchAll(PDO::FETCH_ASSOC),
+            'total' => $total,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function findByIdForAdmin(int $invoiceId): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT inv.*, t.ticket_code, t.status AS ticket_status, t.appointment_id, t.mileage,
+                    t.received_at, t.completed_at, t.diagnosis, t.result,
+                    a.appointment_code, v.id AS vehicle_id, v.model, v.license_plate, v.color, b.name AS brand_name,
+                    u.id AS customer_id, u.full_name AS customer_name, u.phone AS customer_phone, u.email AS customer_email
+             FROM invoices AS inv
+             INNER JOIN maintenance_tickets AS t ON t.id = inv.ticket_id
+             INNER JOIN appointments AS a ON a.id = t.appointment_id
+             INNER JOIN vehicles AS v ON v.id = t.vehicle_id
+             INNER JOIN vehicle_brands AS b ON b.id = v.brand_id
+             INNER JOIN users AS u ON u.id = v.user_id
+             WHERE inv.id = :id
+             LIMIT 1'
+        );
+        $stmt->execute(['id' => $invoiceId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * Danh sách phiếu sửa chữa chưa có hóa đơn để Admin lập nhanh hóa đơn.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function ticketsWithoutInvoice(int $limit = 30): array
+    {
+        $limit = max(1, min($limit, 100));
+        $stmt = $this->pdo->query(
+            "SELECT t.id, t.ticket_code, t.status, t.received_at,
+                    u.full_name AS customer_name, b.name AS brand_name, v.model, v.license_plate,
+                    COALESCE((SELECT SUM(d.quantity * d.unit_price) FROM maintenance_details AS d WHERE d.ticket_id = t.id AND d.status <> 'skipped'), 0) AS estimated_total,
+                    (SELECT COUNT(*) FROM maintenance_details AS d WHERE d.ticket_id = t.id AND d.status <> 'skipped') AS item_count
+             FROM maintenance_tickets AS t
+             INNER JOIN vehicles AS v ON v.id = t.vehicle_id
+             INNER JOIN vehicle_brands AS b ON b.id = v.brand_id
+             INNER JOIN users AS u ON u.id = v.user_id
+             LEFT JOIN invoices AS inv ON inv.ticket_id = t.id
+             WHERE inv.id IS NULL AND t.status <> 'cancelled'
+             ORDER BY t.received_at DESC, t.id DESC
+             LIMIT {$limit}"
+        );
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Danh sách hóa đơn của khách hàng.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listForCustomer(int $customerId, ?string $status = null): array
+    {
+        $conditions = ['v.user_id = :customer_id'];
+        $params = ['customer_id' => $customerId];
+        if ($status !== null && array_key_exists($status, self::STATUS_LABELS)) {
+            $conditions[] = 'inv.status = :status';
+            $params['status'] = $status;
+        }
+
+        $stmt = $this->pdo->prepare(
+            'SELECT inv.*, t.ticket_code, t.status AS ticket_status, t.appointment_id,
+                    a.appointment_code, v.model, v.license_plate, b.name AS brand_name
+             FROM invoices AS inv
+             INNER JOIN maintenance_tickets AS t ON t.id = inv.ticket_id
+             INNER JOIN appointments AS a ON a.id = t.appointment_id
+             INNER JOIN vehicles AS v ON v.id = t.vehicle_id
+             INNER JOIN vehicle_brands AS b ON b.id = v.brand_id
+             WHERE ' . implode(' AND ', $conditions) . '
+             ORDER BY inv.created_at DESC, inv.id DESC'
+        );
+        $stmt->execute($params);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Chi tiết hóa đơn thuộc khách hàng.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findForCustomer(int $invoiceId, int $customerId): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT inv.*, t.ticket_code, t.status AS ticket_status, t.appointment_id, t.mileage,
+                    t.received_at, t.completed_at, t.diagnosis, t.result,
+                    a.appointment_code, v.id AS vehicle_id, v.model, v.license_plate, v.color, b.name AS brand_name,
+                    u.full_name AS customer_name, u.phone AS customer_phone, u.email AS customer_email
+             FROM invoices AS inv
+             INNER JOIN maintenance_tickets AS t ON t.id = inv.ticket_id
+             INNER JOIN appointments AS a ON a.id = t.appointment_id
+             INNER JOIN vehicles AS v ON v.id = t.vehicle_id
+             INNER JOIN vehicle_brands AS b ON b.id = v.brand_id
+             INNER JOIN users AS u ON u.id = v.user_id
+             WHERE inv.id = :id AND v.user_id = :customer_id
+             LIMIT 1'
+        );
+        $stmt->execute(['id' => $invoiceId, 'customer_id' => $customerId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * Toàn bộ lịch sử giao dịch thanh toán của khách hàng.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function paymentsForCustomer(int $customerId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT p.*, inv.id AS invoice_id, inv.invoice_code, inv.total_amount AS invoice_total,
+                    inv.status AS invoice_status, t.ticket_code, t.appointment_id,
+                    a.appointment_code, v.model, v.license_plate, b.name AS brand_name
+             FROM payments AS p
+             INNER JOIN invoices AS inv ON inv.id = p.invoice_id
+             INNER JOIN maintenance_tickets AS t ON t.id = inv.ticket_id
+             INNER JOIN appointments AS a ON a.id = t.appointment_id
+             INNER JOIN vehicles AS v ON v.id = t.vehicle_id
+             INNER JOIN vehicle_brands AS b ON b.id = v.brand_id
+             WHERE v.user_id = :customer_id
+             ORDER BY COALESCE(p.paid_at, p.created_at) DESC, p.id DESC'
+        );
+        $stmt->execute(['customer_id' => $customerId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**

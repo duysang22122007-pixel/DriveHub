@@ -9,6 +9,8 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Models\Customer;
+use App\Models\Invoice;
+use App\Models\MaintenanceTicket;
 use App\Models\Vehicle;
 use App\Services\VehicleFormValidator;
 use App\Services\VehicleImageStorage;
@@ -70,6 +72,10 @@ final class AdminVehicleController extends Controller
         return $this->view('admin/vehicles/show', [
             'customer' => $customer,
             'vehicle' => $vehicle,
+            'maintenanceHistory' => (new MaintenanceTicket($pdo))->historyByVehicleForAdmin($vehicleId),
+            'ticketStatuses' => MaintenanceTicket::STATUS_LABELS,
+            'itemStatuses' => MaintenanceTicket::ITEM_STATUS_LABELS,
+            'invoiceStatuses' => Invoice::STATUS_LABELS,
             'success' => flash('success'),
             'error' => flash('error'),
         ]);

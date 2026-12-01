@@ -70,8 +70,12 @@ final class Vehicle
     public function findForCustomer(int $vehicleId, int $customerId): ?array
     {
         $statement = $this->pdo->prepare(
-            'SELECT id, brand_id, image_path, model, license_plate, manufacture_year, color, current_mileage
-             FROM vehicles WHERE id = :id AND user_id = :user_id LIMIT 1'
+            'SELECT v.id, v.brand_id, b.name AS brand_name, v.image_path, v.model, v.license_plate,
+                    v.manufacture_year, v.color, v.current_mileage
+             FROM vehicles AS v
+             INNER JOIN vehicle_brands AS b ON b.id = v.brand_id
+             WHERE v.id = :id AND v.user_id = :user_id
+             LIMIT 1'
         );
         $statement->execute(['id' => $vehicleId, 'user_id' => $customerId]);
         $vehicle = $statement->fetch();

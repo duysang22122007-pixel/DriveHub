@@ -236,6 +236,7 @@ final class AdminTicketController extends Controller
             'payments' => $payments,
             'invoiceStatuses' => Invoice::STATUS_LABELS,
             'paymentMethods' => Invoice::PAYMENT_METHOD_LABELS,
+            'paymentStatuses' => Invoice::PAYMENT_STATUS_LABELS,
             'reviewRequestSentAt' => $reviewRequestSentAt,
             'review' => $review,
             'statuses' => MaintenanceTicket::STATUS_LABELS,
@@ -454,8 +455,9 @@ final class AdminTicketController extends Controller
             || !is_finite((float) $unitPrice)
             || $unitPrice < 0
             || $unitPrice > 999999999999.99
+            || !array_key_exists($status, MaintenanceTicket::ITEM_STATUS_LABELS)
         ) {
-            flash('error', 'Tên, số lượng hoặc đơn giá hạng mục không hợp lệ.');
+            flash('error', 'Tên, số lượng, đơn giá hoặc trạng thái hạng mục không hợp lệ.');
 
             return Response::redirect(url('admin/tickets/' . $ticketId));
         }
@@ -548,6 +550,7 @@ final class AdminTicketController extends Controller
         }
 
         $method = (string) $request->input('payment_method', 'cash');
+        $paymentStatus = (string) $request->input('payment_status', 'success');
         $amount = filter_var($request->input('amount', 0), FILTER_VALIDATE_FLOAT);
         $transactionCode = is_string($request->input('transaction_code')) ? $request->input('transaction_code') : null;
 
@@ -562,9 +565,12 @@ final class AdminTicketController extends Controller
                 (int) $ticketId,
                 $method,
                 (float) $amount,
-                $transactionCode
+                $transactionCode,
+                $paymentStatus
             );
-            if ($result['invoice_status'] === 'paid') {
+            if ($result['payment_status'] === 'pending') {
+                flash('success', 'Đã ghi nhận giao dịch chờ xác nhận thanh toán.');
+            } elseif ($result['invoice_status'] === 'paid') {
                 flash(
                     'success',
                     $result['review_sent']
@@ -579,6 +585,65 @@ final class AdminTicketController extends Controller
         }
 
         return Response::redirect(url('admin/tickets/' . $ticketId));
+    }
+
+    /**
+     * Cập nhật trạng thái giao dịch thanh toán và đồng bộ trạng thái hóa đơn.
+     *
+     * @param array<string, string> $parameters
+     */
+    public function updatePaymentStatus(Request $request, array $parameters): Response
+    {
+        $ticketId = filter_var($parameters['id'] ?? null, FILTER_VALIDATE_INT);
+        $paymentId = filter_var($parameters['paymentId'] ?? null, FILTER_VALIDATE_INT);
+        if ($ticketId === false || $ticketId < 1 || $paymentId === false || $paymentId < 1) {
+            return Response::notFound();
+        }
+
+        $newStatus = (string) $request->input('status', '');
+        try {
+            $result = (new Invoice(Database::connection($this->databaseConfig)))->updatePaymentStatus(
+                (int) $paymentId,
+                $newStatus,
+                (int) $ticketId
+            );
+            $statusLabel = Invoice::PAYMENT_STATUS_LABELS[$newStatus] ?? $newStatus;
+            $invoiceLabel = Invoice::STATUS_LABELS[$result['invoice_status']] ?? $result['invoice_status'];
+            flash('success', 'Đã cập nhật giao dịch sang "' . $statusLabel . '" · Hóa đơn: ' . $invoiceLabel . '.');
+        } catch (Throwable $e) {
+            flash('error', 'Không thể cập nhật trạng thái thanh toán: ' . $e->getMessage());
+        }
+
+        return Response::redirect(url('admin/tickets/' . $ticketId . '#invoice-payment'));
+    }
+
+    /**
+     * Hủy hoặc khôi phục hóa đơn chưa phát sinh thanh toán thành công.
+     *
+     * @param array<string, string> $parameters
+     */
+    public function updateInvoiceStatus(Request $request, array $parameters): Response
+    {
+        $ticketId = filter_var($parameters['id'] ?? null, FILTER_VALIDATE_INT);
+        if ($ticketId === false || $ticketId < 1) {
+            return Response::notFound();
+        }
+
+        $newStatus = (string) $request->input('status', '');
+        try {
+            $pdo = Database::connection($this->databaseConfig);
+            $invoiceModel = new Invoice($pdo);
+            $invoice = $invoiceModel->findByTicketId((int) $ticketId);
+            if ($invoice === null) {
+                throw new InvalidArgumentException('Phiếu sửa chữa chưa có hóa đơn.');
+            }
+            $finalStatus = $invoiceModel->updateInvoiceStatus((int) $invoice['id'], $newStatus);
+            flash('success', 'Đã cập nhật trạng thái hóa đơn: ' . (Invoice::STATUS_LABELS[$finalStatus] ?? $finalStatus) . '.');
+        } catch (Throwable $e) {
+            flash('error', $e->getMessage());
+        }
+
+        return Response::redirect(url('admin/tickets/' . $ticketId . '#invoice-payment'));
     }
 
     /**

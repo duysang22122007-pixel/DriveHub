@@ -211,7 +211,7 @@ ob_start();
                                             <span class="status <?= e($iSt) ?>" style="font-size:11px;padding:2px 6px;"><?= e($iStLbl) ?></span>
                                         </td>
                                         <td style="padding:10px 8px;text-align:right;">
-                                            <?php if ($canEditItems && !in_array($item['status'], ['completed', 'skipped'], true)): ?>
+                                            <?php if ($canEditItems): ?>
                                                 <div class="item-editor">
                                                     <button class="button secondary small" type="button" data-open-item-dialog="edit-item-<?= (int) $item['id'] ?>">Sửa</button>
                                                     <?php if ($item['status'] === 'pending'): ?>
@@ -224,23 +224,35 @@ ob_start();
                                                 <dialog class="item-edit-dialog" id="edit-item-<?= (int) $item['id'] ?>" aria-labelledby="edit-item-title-<?= (int) $item['id'] ?>">
                                                     <div class="ticket-dialog-head">
                                                         <div>
-                                                            <h2 id="edit-item-title-<?= (int) $item['id'] ?>">Chỉnh sửa hạng mục</h2>
+                                                            <h2 id="edit-item-title-<?= (int) $item['id'] ?>">Cập nhật hạng mục sửa chữa</h2>
                                                             <p><?= e($item['item_name']) ?></p>
                                                         </div>
                                                     </div>
                                                     <form method="post" action="<?= e(url('admin/tickets/' . (int) $ticket['id'] . '/items/' . (int) $item['id'] . '/update')) ?>">
                                                         <?= csrf_field() ?>
-                                                        <input type="hidden" name="item_name" value="<?= e($item['item_name']) ?>">
-                                                        <input type="hidden" name="description" value="<?= e((string) ($item['description'] ?? '')) ?>">
-                                                        <input type="hidden" name="status" value="<?= e($item['status']) ?>">
-                                                        <input type="hidden" name="note" value="<?= e((string) ($item['note'] ?? '')) ?>">
                                                         <div class="ticket-dialog-body">
                                                             <div class="item-edit-fields">
+                                                                <label class="wide">Tên hạng mục / Phụ tùng
+                                                                    <input type="text" name="item_name" maxlength="150" required value="<?= e($item['item_name']) ?>">
+                                                                </label>
                                                                 <label>Số lượng
                                                                     <input type="number" name="quantity" min="1" step="1" required value="<?= (int) $item['quantity'] ?>" data-edit-quantity>
                                                                 </label>
                                                                 <label>Đơn giá (₫)
                                                                     <input type="number" name="unit_price" min="0" max="999999999999.99" step="0.01" required value="<?= e((string) $item['unit_price']) ?>" data-edit-unit-price>
+                                                                </label>
+                                                                <label class="wide">Trạng thái thực hiện
+                                                                    <select name="status">
+                                                                        <?php foreach ($itemStatuses as $stVal => $stLbl): ?>
+                                                                            <option value="<?= e($stVal) ?>" <?= $item['status'] === $stVal ? 'selected' : '' ?>><?= e($stLbl) ?></option>
+                                                                        <?php endforeach; ?>
+                                                                    </select>
+                                                                </label>
+                                                                <label class="wide">Mô tả chi tiết / Mã phụ tùng
+                                                                    <input type="text" name="description" maxlength="1000" value="<?= e((string) ($item['description'] ?? '')) ?>">
+                                                                </label>
+                                                                <label class="wide">Ghi chú kỹ thuật
+                                                                    <textarea name="note" maxlength="1000"><?= e((string) ($item['note'] ?? '')) ?></textarea>
                                                                 </label>
                                                             </div>
                                                             <p class="item-total-preview">Thành tiền sau cập nhật: <strong data-edit-line-total><?= number_format((float) $item['line_total'], 0, ',', '.') ?> ₫</strong></p>
@@ -285,7 +297,7 @@ ob_start();
                                     <option value="">-- Chọn dịch vụ có sẵn để điền nhanh --</option>
                                     <?php foreach ($services as $s): ?>
                                         <option value="<?= (int)$s['id'] ?>" data-name="<?= e($s['name']) ?>" data-price="<?= (float)$s['price'] ?>"<?= in_array((int) $s['id'], $attachedServiceIds, true) ? ' disabled' : '' ?>>
-                                            <?= e($s['name']) ?> (<?= number_format((float)$s['price'], 0, ',', '.') ?> ₫)
+                                            <?= !empty($s['service_code']) ? '[' . e($s['service_code']) . '] ' : '' ?><?= e($s['name']) ?> (<?= number_format((float)$s['price'], 0, ',', '.') ?> ₫)
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
@@ -364,7 +376,7 @@ ob_start();
                                         <div class="service-option" data-service-option data-service-price="<?= e((string) $service['price']) ?>">
                                             <input type="checkbox" id="select-service-<?= $serviceId ?>" name="service_ids[]" value="<?= $serviceId ?>" data-service-checkbox<?= $alreadyAttached ? ' disabled' : '' ?>>
                                             <label class="service-option-main" for="select-service-<?= $serviceId ?>">
-                                                <strong><?= e($service['name']) ?><?= $alreadyAttached ? ' · Đã có trong phiếu' : '' ?></strong>
+                                                <strong><?= !empty($service['service_code']) ? '[' . e($service['service_code']) . '] ' : '' ?><?= e($service['name']) ?><?= $alreadyAttached ? ' · Đã có trong phiếu' : '' ?></strong>
                                                 <span class="service-option-meta">
                                                     <span><?= e($service['category_name']) ?></span>
                                                     <span><?= number_format((float) $service['price'], 0, ',', '.') ?> ₫</span>
@@ -439,7 +451,7 @@ ob_start();
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;padding:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:16px;">
                         <div>
                             <small style="color:#667788;display:block;">Mã hóa đơn</small>
-                            <strong style="color:#123b5d;"><?= e($invoice['invoice_code']) ?></strong>
+                            <strong style="color:#123b5d;"><a href="<?= e(url('admin/invoices/' . (int) $invoice['id'])) ?>" style="color:#2563eb;text-decoration:none;"><?= e($invoice['invoice_code']) ?></a></strong>
                         </div>
                         <div>
                             <small style="color:#667788;display:block;">Tạm tính / Giảm giá</small>
@@ -458,21 +470,37 @@ ob_start();
                     </div>
 
                     <?php if ($invoice['status'] === 'unpaid' && $amountPaid <= 0): ?>
-                        <form method="post" action="<?= e(url('admin/tickets/' . (int) $ticket['id'] . '/invoice')) ?>" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:16px;padding-bottom:14px;border-bottom:1px dashed #e2e8f0;">
-                            <?= csrf_field() ?>
-                            <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Cập nhật giảm giá (₫)</label>
-                                <input type="number" name="discount" min="0" step="1000" value="<?= (int) $discount ?>" style="width:160px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
-                            </div>
-                            <button type="submit" class="button secondary" style="font-size:13px;">Đồng bộ lại hạng mục hóa đơn</button>
-                        </form>
+                        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:16px;padding-bottom:14px;border-bottom:1px dashed #e2e8f0;">
+                            <form method="post" action="<?= e(url('admin/tickets/' . (int) $ticket['id'] . '/invoice')) ?>" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+                                <?= csrf_field() ?>
+                                <div>
+                                    <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Cập nhật giảm giá (₫)</label>
+                                    <input type="number" name="discount" min="0" step="1000" value="<?= (int) $discount ?>" style="width:160px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+                                </div>
+                                <button type="submit" class="button secondary" style="font-size:13px;">Đồng bộ lại hạng mục hóa đơn</button>
+                            </form>
+                            <form method="post" action="<?= e(url('admin/tickets/' . (int) $ticket['id'] . '/invoice/status')) ?>" onsubmit="return confirm('Hủy hóa đơn chưa thanh toán này?');">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="status" value="cancelled">
+                                <button type="submit" class="button danger small">Hủy hóa đơn</button>
+                            </form>
+                        </div>
+                    <?php elseif ($invoice['status'] === 'cancelled'): ?>
+                        <div style="margin-bottom:16px;padding:12px;border:1px solid #ffd8d5;border-radius:8px;background:#fff0ef;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                            <span style="color:#b42318;font-size:13px;">Hóa đơn này đang ở trạng thái <strong>Đã hủy</strong>.</span>
+                            <form method="post" action="<?= e(url('admin/tickets/' . (int) $ticket['id'] . '/invoice/status')) ?>">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="status" value="unpaid">
+                                <button type="submit" class="button secondary small">Khôi phục hóa đơn</button>
+                            </form>
+                        </div>
                     <?php endif; ?>
 
                     <?php if ($invoice['status'] !== 'paid' && $invoice['status'] !== 'cancelled'): ?>
                         <div style="background:#f4f8ff;border:1px solid #bfdbfe;border-radius:8px;padding:16px;margin-bottom:16px;">
                             <h3 style="margin:0 0 8px;font-size:14px;color:#123b5d;">Ghi nhận thanh toán</h3>
                             <p style="margin:0 0 12px;font-size:13px;color:#475569;">Khi xác nhận thanh toán đủ, hệ thống sẽ tự động gửi biểu mẫu đánh giá dịch vụ tới tài khoản khách hàng.</p>
-                            <form method="post" action="<?= e(url('admin/tickets/' . (int) $ticket['id'] . '/payment')) ?>" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end;">
+                            <form method="post" action="<?= e(url('admin/tickets/' . (int) $ticket['id'] . '/payment')) ?>" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:end;">
                                 <?= csrf_field() ?>
                                 <div>
                                     <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Phương thức</label>
@@ -487,15 +515,22 @@ ob_start();
                                     <input type="number" name="amount" min="1" step="1000" value="<?= (int) round($remaining) ?>" required style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
                                 </div>
                                 <div>
+                                    <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Trạng thái GD</label>
+                                    <select name="payment_status" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+                                        <option value="success">Thành công</option>
+                                        <option value="pending">Chờ xác nhận</option>
+                                    </select>
+                                </div>
+                                <div>
                                     <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Mã giao dịch (tùy chọn)</label>
                                     <input type="text" name="transaction_code" maxlength="150" placeholder="VD: VNPAY123456" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
                                 </div>
                                 <div>
-                                    <button type="submit" class="button" style="width:100%;">Xác nhận thanh toán</button>
+                                    <button type="submit" class="button" style="width:100%;">Ghi nhận thanh toán</button>
                                 </div>
                             </form>
                         </div>
-                    <?php else: ?>
+                    <?php elseif ($invoice['status'] === 'paid'): ?>
                         <div style="background:#ecfdf3;border:1px solid #c9f0d9;border-radius:8px;padding:14px;margin-bottom:16px;">
                             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
                                 <div>
@@ -535,17 +570,40 @@ ob_start();
                                         <th style="padding:8px;">Phương thức</th>
                                         <th style="padding:8px;">Mã GD</th>
                                         <th style="padding:8px;text-align:right;">Số tiền</th>
+                                        <th style="padding:8px;">Trạng thái</th>
                                         <th style="padding:8px;">Thời gian</th>
+                                        <th style="padding:8px;text-align:right;">Cập nhật</th>
                                     </tr>
                                 </thead>
                                 <tbody>
+                                    <?php
+                                        $payStatusClass = ['pending' => 'pending', 'success' => 'confirmed', 'failed' => 'rejected', 'refunded' => 'cancelled'];
+                                        $payStatuses = $paymentStatuses ?? ['pending' => 'Chờ xác nhận', 'success' => 'Thành công', 'failed' => 'Thất bại', 'refunded' => 'Đã hoàn tiền'];
+                                    ?>
                                     <?php foreach ($payments as $pay): ?>
+                                        <?php $pSt = (string) ($pay['status'] ?? 'pending'); ?>
                                         <tr style="border-bottom:1px solid #edf1f5;">
                                             <td style="padding:8px;"><strong><?= e($pay['payment_code']) ?></strong></td>
                                             <td style="padding:8px;"><?= e($paymentMethods[$pay['payment_method']] ?? $pay['payment_method']) ?></td>
                                             <td style="padding:8px;"><?= e($pay['transaction_code'] ?: '—') ?></td>
                                             <td style="padding:8px;text-align:right;color:#067647;font-weight:700;"><?= number_format((float) $pay['amount'], 0, ',', '.') ?> ₫</td>
-                                            <td style="padding:8px;"><?= !empty($pay['paid_at']) ? date('d/m/Y H:i', strtotime((string) $pay['paid_at'])) : '—' ?></td>
+                                            <td style="padding:8px;"><span class="status <?= e($payStatusClass[$pSt] ?? 'pending') ?>"><?= e($payStatuses[$pSt] ?? $pSt) ?></span></td>
+                                            <td style="padding:8px;"><?= !empty($pay['paid_at']) ? date('d/m/Y H:i', strtotime((string) $pay['paid_at'])) : date('d/m/Y H:i', strtotime((string) $pay['created_at'])) ?></td>
+                                            <td style="padding:8px;text-align:right;">
+                                                <?php if ($invoice['status'] !== 'cancelled'): ?>
+                                                    <form method="post" action="<?= e(url('admin/tickets/' . (int) $ticket['id'] . '/payments/' . (int) $pay['id'] . '/status')) ?>" style="display:inline-flex;gap:4px;align-items:center;">
+                                                        <?= csrf_field() ?>
+                                                        <select name="status" aria-label="Trạng thái giao dịch" style="padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;">
+                                                            <?php foreach ($payStatuses as $psKey => $psLbl): ?>
+                                                                <option value="<?= e($psKey) ?>" <?= $pSt === $psKey ? 'selected' : '' ?>><?= e($psLbl) ?></option>
+                                                            <?php endforeach; ?>
+                                                        </select>
+                                                        <button type="submit" class="button secondary small">Lưu</button>
+                                                    </form>
+                                                <?php else: ?>
+                                                    <span class="muted">—</span>
+                                                <?php endif; ?>
+                                            </td>
                                         </tr>
                                     <?php endforeach; ?>
                                 </tbody>

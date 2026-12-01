@@ -246,7 +246,7 @@ $draftKey = '/admin/tickets/create' . ($selectedId ? '?appointment_id=' . (int) 
                                         <option value="<?= (int) $svc['id'] ?>"
                                                 data-name="<?= e($svc['name']) ?>"
                                                 data-price="<?= e((string) $svcPrice) ?>">
-                                            <?= e($svc['name']) ?> (<?= $svcPrice > 0 ? number_format($svcPrice, 0, ',', '.') . ' ₫' : '0 ₫ - Báo giá tại gara' ?>)
+                                            <?= !empty($svc['service_code']) ? '[' . e($svc['service_code']) . '] ' : '' ?><?= e($svc['name']) ?> (<?= $svcPrice > 0 ? number_format($svcPrice, 0, ',', '.') . ' ₫' : '0 ₫ - Báo giá tại gara' ?>)
                                         </option>
                                     <?php endforeach; ?>
                                 </optgroup>

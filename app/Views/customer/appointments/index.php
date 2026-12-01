@@ -19,7 +19,11 @@ require __DIR__ . '/../../partials/customer-header.php';
 <main>
     <div class="page-heading">
         <div><span class="eyebrow">Tài khoản khách hàng</span><h1>Lịch hẹn của tôi</h1><p>Theo dõi các yêu cầu đặt lịch đã gửi bằng tài khoản này.</p></div>
-        <a class="button" href="<?= e(url('appointments/create')) ?>">+ Đặt lịch mới</a>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="button secondary" href="<?= e(url('repairs')) ?>">Tiến độ sửa chữa</a>
+            <a class="button secondary" href="<?= e(url('invoices')) ?>">Hóa đơn &amp; Thanh toán</a>
+            <a class="button" href="<?= e(url('appointments/create')) ?>">+ Đặt lịch mới</a>
+        </div>
     </div>
     <?php foreach ($errors as $errorMessage): ?><p class="notice error" role="alert"><?= e($errorMessage) ?></p><?php endforeach; ?>
     <?php if (!empty($pendingReviews)): ?>

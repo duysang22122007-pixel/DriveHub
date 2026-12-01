@@ -10,7 +10,9 @@ use App\Controllers\AdminCompletedHistoryController;
 use App\Controllers\AdminVehicleController;
 use App\Controllers\AdminServiceController;
 use App\Controllers\AdminTicketController;
+use App\Controllers\AdminInvoiceController;
 use App\Controllers\AppointmentController;
+use App\Controllers\CustomerInvoiceController;
 use App\Controllers\VehicleController;
 use App\Controllers\ProfileController;
 use App\Controllers\ServiceController;
@@ -30,7 +32,9 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $adminVehicleController = new AdminVehicleController($databaseConfig);
     $adminServiceController = new AdminServiceController($databaseConfig);
     $adminTicketController = new AdminTicketController($databaseConfig);
+    $adminInvoiceController = new AdminInvoiceController($databaseConfig);
     $adminCompletedHistoryController = new AdminCompletedHistoryController($databaseConfig);
+    $customerInvoiceController = new CustomerInvoiceController($databaseConfig, $garageConfig);
     $profileController = new ProfileController($databaseConfig);
     $serviceController = new ServiceController($databaseConfig, $garageConfig);
     $guestOnly = new GuestOnly($databaseConfig);
@@ -57,9 +61,13 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $router->post('/admin/services', [$adminServiceController, 'store'], [$authenticated, $admin, $verifyCsrf]);
     $router->post('/admin/services/move', [$adminServiceController, 'move'], [$authenticated, $admin, $verifyCsrf]);
     $router->post('/admin/services/{id}/update', [$adminServiceController, 'update'], [$authenticated, $admin, $verifyCsrf]);
+    $router->post('/admin/services/{id}/price', [$adminServiceController, 'updatePrice'], [$authenticated, $admin, $verifyCsrf]);
+    $router->post('/admin/services/{id}/toggle', [$adminServiceController, 'toggleStatus'], [$authenticated, $admin, $verifyCsrf]);
     $router->post('/admin/services/{id}/delete', [$adminServiceController, 'deactivate'], [$authenticated, $admin, $verifyCsrf]);
+    $router->post('/admin/services/{id}/destroy', [$adminServiceController, 'destroy'], [$authenticated, $admin, $verifyCsrf]);
     $router->post('/admin/service-categories', [$adminServiceController, 'saveCategory'], [$authenticated, $admin, $verifyCsrf]);
     $router->post('/admin/service-categories/{id}/update', [$adminServiceController, 'updateCategory'], [$authenticated, $admin, $verifyCsrf]);
+    $router->post('/admin/service-categories/{id}/status', [$adminServiceController, 'toggleCategoryStatus'], [$authenticated, $admin, $verifyCsrf]);
     $router->post('/admin/service-categories/{id}/delete', [$adminServiceController, 'deleteCategory'], [$authenticated, $admin, $verifyCsrf]);
 
     $router->get('/admin/tickets', [$adminTicketController, 'index'], [$authenticated, $admin]);
@@ -73,8 +81,17 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $router->post('/admin/tickets/{id}/items/{itemId}/update', [$adminTicketController, 'updateItem'], [$authenticated, $admin, $verifyCsrf]);
     $router->post('/admin/tickets/{id}/items/{itemId}/delete', [$adminTicketController, 'deleteItem'], [$authenticated, $admin, $verifyCsrf]);
     $router->post('/admin/tickets/{id}/invoice', [$adminTicketController, 'createInvoice'], [$authenticated, $admin, $verifyCsrf]);
+    $router->post('/admin/tickets/{id}/invoice/status', [$adminTicketController, 'updateInvoiceStatus'], [$authenticated, $admin, $verifyCsrf]);
     $router->post('/admin/tickets/{id}/payment', [$adminTicketController, 'recordPayment'], [$authenticated, $admin, $verifyCsrf]);
+    $router->post('/admin/tickets/{id}/payments/{paymentId}/status', [$adminTicketController, 'updatePaymentStatus'], [$authenticated, $admin, $verifyCsrf]);
     $router->post('/admin/tickets/{id}/send-review', [$adminTicketController, 'sendReviewForm'], [$authenticated, $admin, $verifyCsrf]);
+    $router->get('/admin/invoices', [$adminInvoiceController, 'index'], [$authenticated, $admin]);
+    $router->post('/admin/invoices', [$adminInvoiceController, 'store'], [$authenticated, $admin, $verifyCsrf]);
+    $router->get('/admin/invoices/{id}', [$adminInvoiceController, 'show'], [$authenticated, $admin]);
+    $router->post('/admin/invoices/{id}/sync', [$adminInvoiceController, 'sync'], [$authenticated, $admin, $verifyCsrf]);
+    $router->post('/admin/invoices/{id}/status', [$adminInvoiceController, 'updateStatus'], [$authenticated, $admin, $verifyCsrf]);
+    $router->post('/admin/invoices/{id}/payment', [$adminInvoiceController, 'recordPayment'], [$authenticated, $admin, $verifyCsrf]);
+    $router->post('/admin/invoices/{id}/payments/{paymentId}/status', [$adminInvoiceController, 'updatePaymentStatus'], [$authenticated, $admin, $verifyCsrf]);
     $router->get('/admin/completed-history', [$adminCompletedHistoryController, 'index'], [$authenticated, $admin]);
     $router->post('/admin/reviews/{id}/toggle', [$adminCompletedHistoryController, 'toggleReviewVisibility'], [$authenticated, $admin, $verifyCsrf]);
     $router->get('/customer', [$homeController, 'index'], [$authenticated, $customer]);
@@ -95,9 +112,14 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $router->get('/vehicles/create', [$vehicleController, 'create'], [$authenticated, $customer]);
     $router->get('/vehicle-models', [$vehicleController, 'models'], [$authenticated, $customer]);
     $router->post('/vehicles', [$vehicleController, 'store'], [$authenticated, $customer, $verifyCsrf]);
+    $router->get('/vehicles/{id}/history', [$vehicleController, 'history'], [$authenticated, $customer]);
     $router->get('/vehicles/{id}/edit', [$vehicleController, 'edit'], [$authenticated, $customer]);
     $router->post('/vehicles/{id}/update', [$vehicleController, 'update'], [$authenticated, $customer, $verifyCsrf]);
     $router->post('/vehicles/{id}/delete', [$vehicleController, 'delete'], [$authenticated, $customer, $verifyCsrf]);
+
+    $router->get('/repairs', [$customerInvoiceController, 'repairs'], [$authenticated, $customer]);
+    $router->get('/invoices', [$customerInvoiceController, 'index'], [$authenticated, $customer]);
+    $router->get('/invoices/{id}', [$customerInvoiceController, 'show'], [$authenticated, $customer]);
 
     $router->get('/admin/customers', [$adminController, 'customers'], [$authenticated, $admin]);
     $router->get('/admin/customers/{id}/detail', [$adminController, 'customerDetail'], [$authenticated, $admin]);
