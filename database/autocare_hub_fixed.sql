@@ -40,6 +40,10 @@ CREATE TABLE `appointments` (
   `note` text,
   `admin_note` text,
   `cancellation_reason` varchar(500) DEFAULT NULL,
+  `cancellation_status` enum('none','requested','approved','rejected') NOT NULL DEFAULT 'none',
+  `cancellation_requested_at` datetime DEFAULT NULL,
+  `cancellation_decided_by` bigint UNSIGNED DEFAULT NULL,
+  `cancellation_decided_at` datetime DEFAULT NULL,
   `status` enum('pending','confirmed','rejected','checked_in','completed','cancelled') NOT NULL DEFAULT 'pending',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
@@ -51,6 +55,21 @@ CREATE TABLE `appointments` (
 
 INSERT INTO `appointments` (`id`, `user_id`, `vehicle_id`, `appointment_code`, `appointment_type`, `appointment_date`, `appointment_time`, `note`, `admin_note`, `cancellation_reason`, `status`, `created_at`, `updated_at`) VALUES
 (1, 3, 4, 'ACB7BF310DF9DDEC2DB01C9214', 'online', '2026-11-21', '11:28:00', 'Tình trạng xe: wtwtw4\n\nGhi chú thêm: www52642hdjtrgk', NULL, NULL, 'confirmed', '2026-11-12 04:25:18', '2026-11-12 05:05:10');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `appointment_cancellation_events`
+--
+
+CREATE TABLE `appointment_cancellation_events` (
+  `id` bigint UNSIGNED NOT NULL,
+  `appointment_id` bigint UNSIGNED NOT NULL,
+  `actor_id` bigint UNSIGNED DEFAULT NULL,
+  `action` enum('requested','approved','rejected') NOT NULL,
+  `reason` varchar(500) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
 
@@ -301,6 +320,7 @@ CREATE TABLE `reviews` (
 CREATE TABLE `services` (
   `id` bigint UNSIGNED NOT NULL,
   `category_id` bigint UNSIGNED NOT NULL,
+  `service_code` varchar(40) DEFAULT NULL,
   `name` varchar(150) NOT NULL,
   `description` text,
   `price` decimal(12,2) NOT NULL DEFAULT '0.00',
@@ -315,29 +335,29 @@ CREATE TABLE `services` (
 -- Dumping data for table `services`
 --
 
-INSERT INTO `services` (`id`, `category_id`, `name`, `description`, `price`, `duration`, `image`, `status`, `created_at`, `updated_at`) VALUES
-(1, 1, 'Bảo dưỡng cấp 1 – 5.000 km', 'Kiểm tra nhanh các hệ thống thiết yếu, thay dầu và bổ sung dung dịch theo khuyến nghị.', '0.00', 0, 'assets/images/services/maintenance/maintenance-5000km.jpg', 'active', '2026-11-17 01:04:49', '2026-11-17 01:04:49'),
-(2, 1, 'Bảo dưỡng cấp 2 – 10.000 km', 'Mở rộng kiểm tra động cơ, hệ thống treo và các bộ phận hao mòn, thay thế vật tư định kỳ.', '0.00', 0, 'assets/images/services/maintenance/maintenance-10000km.jpg', 'active', '2026-11-17 01:04:49', '2026-11-17 01:04:49'),
-(3, 1, 'Bảo dưỡng cấp 3 – 20.000 km', 'Kiểm tra sâu hơn các hệ thống quan trọng, tập trung vào độ mài mòn và hiệu quả vận hành.', '0.00', 0, 'assets/images/services/maintenance/maintenance-20000km.jpg', 'active', '2026-11-17 01:04:49', '2026-11-17 01:04:49'),
-(4, 1, 'Bảo dưỡng cấp 4 – 40.000 km+', 'Bảo dưỡng lớn, kiểm tra toàn diện và thay thế các bộ phận hao mòn theo khuyến nghị.', '0.00', 0, 'assets/images/services/maintenance/maintenance-40000km.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(5, 1, 'Kiểm tra xe trước chuyến đi xa / trước đăng kiểm', 'Kiểm tra tổng quát các hệ thống an toàn và vận hành trước hành trình dài hoặc trước kỳ đăng kiểm.', '0.00', 0, 'assets/images/services/maintenance/pre-trip-inspection.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(6, 2, 'Sửa chữa động cơ – hộp số', 'Chẩn đoán và sửa chữa các lỗi động cơ, hộp số, hệ thống truyền động và tiếng kêu bất thường.', '0.00', 0, 'assets/images/services/repair/engine-repair.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(7, 2, 'Sửa chữa hệ thống gầm – lái – phanh', 'Kiểm tra và xử lý các hư hỏng ở gầm, hệ thống lái, treo và phanh để đảm bảo an toàn.', '0.00', 0, 'assets/images/services/repair/brake-repair.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(8, 2, 'Sửa chữa hệ thống điện – điện lạnh', 'Chẩn đoán lỗi điện, ắc quy, hệ thống sạc, điều hòa và điện lạnh trên xe.', '0.00', 0, 'assets/images/services/repair/electrical-ac-repair.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(9, 2, 'Dịch vụ lốp và mâm xe', 'Kiểm tra, thay thế, cân bằng và xử lý các vấn đề liên quan đến lốp, mâm và độ chụm bánh.', '0.00', 0, 'assets/images/services/repair/tire-wheel.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(10, 3, 'Sơn dặm / sơn vá', 'Xử lý vết trầy xước, bong tróc hoặc hư hỏng nhỏ trên bề mặt sơn, hạn chế gỉ sét.', '0.00', 0, 'assets/images/services/body-paint/spot-paint.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(11, 3, 'Sơn quây / sơn đổi màu toàn xe', 'Sơn lại toàn bộ hoặc một phần thân vỏ, phù hợp khi xe hư hỏng nhiều bề mặt hoặc cần đổi màu.', '0.00', 0, 'assets/images/services/body-paint/full-body-paint.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(12, 3, 'Gò hàn và nắn khung gầm', 'Xử lý hư hỏng kết cấu do va chạm, gò hàn thân vỏ và nắn khung gầm theo tiêu chuẩn an toàn.', '0.00', 0, 'assets/images/services/body-paint/frame-repair.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(13, 3, 'Xử lý bảo hiểm thân vỏ', 'Hỗ trợ kiểm tra, ghi nhận và xử lý các hư hỏng thân vỏ thuộc phạm vi bảo hiểm.', '0.00', 0, 'assets/images/services/body-paint/insurance-body.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(14, 4, 'Rửa xe và dọn nội thất', 'Rửa xe, vệ sinh nội thất và làm sạch các khu vực thường xuyên tiếp xúc.', '0.00', 0, 'assets/images/services/detailing/wash-interior.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(15, 4, 'Chăm sóc ngoại thất', 'Chăm sóc bề mặt sơn, nhựa, kính và các chi tiết ngoại thất để duy trì độ bóng.', '0.00', 0, 'assets/images/services/detailing/exterior-care.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(16, 4, 'Bảo vệ và phủ bề mặt', 'Phủ lớp bảo vệ lên bề mặt sơn hoặc chi tiết ngoại thất, hạn chế bám bẩn và tác động môi trường.', '0.00', 0, 'assets/images/services/detailing/ceramic-coating.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(17, 4, 'Vệ sinh khoang máy', 'Vệ sinh khoang máy đúng cách, hạn chế nước xâm nhập cụm điện tử và giúp dễ phát hiện rò rỉ.', '0.00', 0, 'assets/images/services/detailing/engine-bay-cleaning.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(18, 5, 'Lắp thiết bị an toàn và tiện ích', 'Tư vấn và lắp đặt camera, cảm biến, màn hình và các thiết bị hỗ trợ an toàn, tiện ích.', '0.00', 0, 'assets/images/services/accessories/safety-accessories.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(19, 5, 'Nâng cấp ánh sáng và âm thanh', 'Nâng cấp hệ thống chiếu sáng và âm thanh theo nhu cầu, phù hợp với xe và điều kiện sử dụng.', '0.00', 0, 'assets/images/services/accessories/lighting-audio.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(20, 6, 'Cứu hộ giao thông 24/7', 'Hỗ trợ cứu hộ khi xe gặp sự cố trên đường, kết nối phương án vận chuyển xe về gara.', '0.00', 0, 'assets/images/services/roadside/roadside-assistance.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(21, 6, 'Giao nhận xe tại nhà', 'Hỗ trợ nhận xe tại nhà hoặc địa điểm hẹn và giao lại sau khi hoàn tất dịch vụ.', '0.00', 0, 'assets/images/services/roadside/home-pickup-delivery.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
-(22, 6, 'Kiểm tra xe và chẩn đoán lỗi', 'Kiểm tra tổng quát hoặc chẩn đoán lỗi theo triệu chứng bằng thiết bị đọc lỗi và kiểm tra trực tiếp.', '0.00', 0, 'assets/images/services/roadside/diagnostics.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50');
+INSERT INTO `services` (`id`, `category_id`, `service_code`, `name`, `description`, `price`, `duration`, `image`, `status`, `created_at`, `updated_at`) VALUES
+(1, 1, 'DV-0001', 'Bảo dưỡng cấp 1 – 5.000 km', 'Kiểm tra nhanh các hệ thống thiết yếu, thay dầu và bổ sung dung dịch theo khuyến nghị.', '1200000.00', 0, 'assets/images/services/maintenance/maintenance-5000km.jpg', 'active', '2026-11-17 01:04:49', '2026-11-17 01:04:49'),
+(2, 1, 'DV-0002', 'Bảo dưỡng cấp 2 – 10.000 km', 'Mở rộng kiểm tra động cơ, hệ thống treo và các bộ phận hao mòn, thay thế vật tư định kỳ.', '2000000.00', 0, 'assets/images/services/maintenance/maintenance-10000km.jpg', 'active', '2026-11-17 01:04:49', '2026-11-17 01:04:49'),
+(3, 1, 'DV-0003', 'Bảo dưỡng cấp 3 – 20.000 km', 'Kiểm tra sâu hơn các hệ thống quan trọng, tập trung vào độ mài mòn và hiệu quả vận hành.', '3500000.00', 0, 'assets/images/services/maintenance/maintenance-20000km.jpg', 'active', '2026-11-17 01:04:49', '2026-11-17 01:04:49'),
+(4, 1, 'DV-0004', 'Bảo dưỡng cấp 4 – 40.000 km+', 'Bảo dưỡng lớn, kiểm tra toàn diện và thay thế các bộ phận hao mòn theo khuyến nghị.', '6500000.00', 0, 'assets/images/services/maintenance/maintenance-40000km.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(5, 1, 'DV-0005', 'Kiểm tra xe trước chuyến đi xa / trước đăng kiểm', 'Kiểm tra tổng quát các hệ thống an toàn và vận hành trước hành trình dài hoặc trước kỳ đăng kiểm.', '300000.00', 0, 'assets/images/services/maintenance/pre-trip-inspection.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(6, 2, 'DV-0006', 'Sửa chữa động cơ – hộp số', 'Chẩn đoán và sửa chữa các lỗi động cơ, hộp số, hệ thống truyền động và tiếng kêu bất thường.', '1500000.00', 0, 'assets/images/services/repair/engine-repair.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(7, 2, 'DV-0007', 'Sửa chữa hệ thống gầm – lái – phanh', 'Kiểm tra và xử lý các hư hỏng ở gầm, hệ thống lái, treo và phanh để đảm bảo an toàn.', '500000.00', 0, 'assets/images/services/repair/brake-repair.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(8, 2, 'DV-0008', 'Sửa chữa hệ thống điện – điện lạnh', 'Chẩn đoán lỗi điện, ắc quy, hệ thống sạc, điều hòa và điện lạnh trên xe.', '300000.00', 0, 'assets/images/services/repair/electrical-ac-repair.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(9, 2, 'DV-0009', 'Dịch vụ lốp và mâm xe', 'Kiểm tra, thay thế, cân bằng và xử lý các vấn đề liên quan đến lốp, mâm và độ chụm bánh.', '100000.00', 0, 'assets/images/services/repair/tire-wheel.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(10, 3, 'DV-0010', 'Sơn dặm / sơn vá', 'Xử lý vết trầy xước, bong tróc hoặc hư hỏng nhỏ trên bề mặt sơn, hạn chế gỉ sét.', '800000.00', 0, 'assets/images/services/body-paint/spot-paint.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(11, 3, 'DV-0011', 'Sơn quây / sơn đổi màu toàn xe', 'Sơn lại toàn bộ hoặc một phần thân vỏ, phù hợp khi xe hư hỏng nhiều bề mặt hoặc cần đổi màu.', '15000000.00', 0, 'assets/images/services/body-paint/full-body-paint.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(12, 3, 'DV-0012', 'Gò hàn và nắn khung gầm', 'Xử lý hư hỏng kết cấu do va chạm, gò hàn thân vỏ và nắn khung gầm theo tiêu chuẩn an toàn.', '2000000.00', 0, 'assets/images/services/body-paint/frame-repair.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(13, 3, 'DV-0013', 'Xử lý bảo hiểm thân vỏ', 'Hỗ trợ kiểm tra, ghi nhận và xử lý các hư hỏng thân vỏ thuộc phạm vi bảo hiểm.', '300000.00', 0, 'assets/images/services/body-paint/insurance-body.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(14, 4, 'DV-0014', 'Rửa xe và dọn nội thất', 'Rửa xe, vệ sinh nội thất và làm sạch các khu vực thường xuyên tiếp xúc.', '300000.00', 0, 'assets/images/services/detailing/wash-interior.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(15, 4, 'DV-0015', 'Chăm sóc ngoại thất', 'Chăm sóc bề mặt sơn, nhựa, kính và các chi tiết ngoại thất để duy trì độ bóng.', '500000.00', 0, 'assets/images/services/detailing/exterior-care.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(16, 4, 'DV-0016', 'Bảo vệ và phủ bề mặt', 'Phủ lớp bảo vệ lên bề mặt sơn hoặc chi tiết ngoại thất, hạn chế bám bẩn và tác động môi trường.', '3000000.00', 0, 'assets/images/services/detailing/ceramic-coating.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(17, 4, 'DV-0017', 'Vệ sinh khoang máy', 'Vệ sinh khoang máy đúng cách, hạn chế nước xâm nhập cụm điện tử và giúp dễ phát hiện rò rỉ.', '300000.00', 0, 'assets/images/services/detailing/engine-bay-cleaning.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(18, 5, 'DV-0018', 'Lắp thiết bị an toàn và tiện ích', 'Tư vấn và lắp đặt camera, cảm biến, màn hình và các thiết bị hỗ trợ an toàn, tiện ích.', '300000.00', 0, 'assets/images/services/accessories/safety-accessories.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(19, 5, 'DV-0019', 'Nâng cấp ánh sáng và âm thanh', 'Nâng cấp hệ thống chiếu sáng và âm thanh theo nhu cầu, phù hợp với xe và điều kiện sử dụng.', '500000.00', 0, 'assets/images/services/accessories/lighting-audio.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(20, 6, 'DV-0020', 'Cứu hộ giao thông 24/7', 'Hỗ trợ cứu hộ khi xe gặp sự cố trên đường, kết nối phương án vận chuyển xe về gara.', '500000.00', 0, 'assets/images/services/roadside/roadside-assistance.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(21, 6, 'DV-0021', 'Giao nhận xe tại nhà', 'Hỗ trợ nhận xe tại nhà hoặc địa điểm hẹn và giao lại sau khi hoàn tất dịch vụ.', '200000.00', 0, 'assets/images/services/roadside/home-pickup-delivery.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50'),
+(22, 6, 'DV-0022', 'Kiểm tra xe và chẩn đoán lỗi', 'Kiểm tra tổng quát hoặc chẩn đoán lỗi theo triệu chứng bằng thiết bị đọc lỗi và kiểm tra trực tiếp.', '300000.00', 0, 'assets/images/services/roadside/diagnostics.jpg', 'active', '2026-11-17 01:04:50', '2026-11-17 01:04:50');
 
 -- --------------------------------------------------------
 
@@ -393,7 +413,7 @@ CREATE TABLE `users` (
   `password` varchar(255) NOT NULL,
   `role` enum('admin','customer') NOT NULL DEFAULT 'customer',
   `avatar` varchar(255) DEFAULT NULL,
-  `status` enum('active','locked') NOT NULL DEFAULT 'active',
+  `status` enum('active','inactive','locked') NOT NULL DEFAULT 'active',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -452,6 +472,17 @@ CREATE TABLE `vehicle_brands` (
   `source_make_id` int UNSIGNED DEFAULT NULL,
   `verification_status` varchar(20) NOT NULL DEFAULT 'unverified'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+--
+-- Dumping data for table `vehicle_brands`
+--
+
+INSERT INTO `vehicle_brands` (`id`, `name`, `logo`, `status`, `data_source`, `source_make_id`, `verification_status`) VALUES
+(1, 'Toyota', NULL, 1, 'admin', NULL, 'verified'),
+(2, 'Honda', NULL, 1, 'admin', NULL, 'verified'),
+(3, 'Ford', NULL, 1, 'admin', NULL, 'verified'),
+(4, 'Hyundai', NULL, 1, 'admin', NULL, 'verified'),
+(5, 'Mazda', NULL, 1, 'admin', NULL, 'verified');
 
 -- --------------------------------------------------------
 
@@ -529,7 +560,17 @@ ALTER TABLE `appointments`
   ADD UNIQUE KEY `appointment_code` (`appointment_code`),
   ADD KEY `idx_appointment_date` (`appointment_date`,`status`),
   ADD KEY `idx_appointment_user` (`user_id`),
-  ADD KEY `idx_appointment_vehicle` (`vehicle_id`);
+  ADD KEY `idx_appointment_vehicle` (`vehicle_id`),
+  ADD KEY `idx_appointments_cancellation_status` (`cancellation_status`,`cancellation_requested_at`),
+  ADD KEY `fk_appointments_cancellation_decider` (`cancellation_decided_by`);
+
+--
+-- Indexes for table `appointment_cancellation_events`
+--
+ALTER TABLE `appointment_cancellation_events`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_appointment_cancellation_events_appointment` (`appointment_id`,`created_at`),
+  ADD KEY `idx_appointment_cancellation_events_actor` (`actor_id`,`created_at`);
 
 --
 -- Indexes for table `appointment_details`
@@ -619,6 +660,7 @@ ALTER TABLE `reviews`
 --
 ALTER TABLE `services`
   ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_services_code` (`service_code`),
   ADD KEY `idx_service_category` (`category_id`);
 
 --
@@ -685,12 +727,84 @@ ALTER TABLE `vehicle_models`
   ADD KEY `fk_vehicle_models_reviewed_by` (`reviewed_by`);
 
 --
+-- AUTO_INCREMENT for dumped tables
+--
+
+ALTER TABLE `appointments`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+
+ALTER TABLE `appointment_cancellation_events`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `appointment_details`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `invoices`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `invoice_details`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `maintenance_details`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `maintenance_histories`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `maintenance_tickets`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `notifications`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `payments`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `payment_webhooks`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `reviews`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `services`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=23;
+
+ALTER TABLE `service_categories`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+
+ALTER TABLE `system_settings`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `users`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
+
+ALTER TABLE `vehicles`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+
+ALTER TABLE `vehicle_brands`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+
+ALTER TABLE `vehicle_import_errors`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `vehicle_import_sessions`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `vehicle_models`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
 -- Constraints for dumped tables
 --
 
 ALTER TABLE `appointments`
   ADD CONSTRAINT `appointments_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
-  ADD CONSTRAINT `appointments_ibfk_2` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`);
+  ADD CONSTRAINT `appointments_ibfk_2` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`),
+  ADD CONSTRAINT `fk_appointments_cancellation_decider` FOREIGN KEY (`cancellation_decided_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE `appointment_cancellation_events`
+  ADD CONSTRAINT `fk_appointment_cancellation_events_actor` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_appointment_cancellation_events_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE `appointment_details`
   ADD CONSTRAINT `appointment_details_ibfk_1` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`) ON DELETE CASCADE,
