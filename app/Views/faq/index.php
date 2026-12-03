@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 $pageTitle = 'Câu hỏi thường gặp';
 $activeCustomerNav = 'faq';
+$userRole = is_string($userRole ?? null) ? $userRole : null;
+$isCustomer = $userRole === 'customer';
+$accountAction = $userRole === 'admin'
+    ? url('admin')
+    : ($isCustomer ? url('profile') : url('login'));
+$accountLabel = $userRole === null ? 'Đăng nhập' : ($userRole === 'admin' ? 'Quản trị' : 'Tài khoản');
 
 $categoryInput = isset($category) && is_string($category) ? $category : '';
 $faqs = isset($faqs) && is_array($faqs) ? $faqs : [];
@@ -70,7 +76,7 @@ $categories = isset($categories) && is_array($categories) ? $categories : [];
 </head>
 <body>
 <?php
-require __DIR__ . '/partials/customer-header.php';
+require __DIR__ . '/../partials/customer-header.php';
 ?>
 
 <main>

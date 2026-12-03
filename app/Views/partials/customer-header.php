@@ -91,3 +91,63 @@ $customerHeaderGarage = is_array($garage ?? null)
         </nav>
     </div>
 </header>
+<?php if ($customerHeaderRole === 'customer'): ?>
+    <script>
+        (function () {
+            var updatesUrl = <?= json_encode(url('appointments/confirmed-updates'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+            var appointmentsUrl = <?= json_encode(url('appointments'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+            var appointmentsPath = new URL(appointmentsUrl, window.location.href).pathname.replace(/\/$/, '');
+            var appointmentBaseUrl = appointmentsUrl.replace(/\/$/, '') + '/';
+            var knownIds = null;
+
+            async function checkForConfirmedAppointments() {
+                var nextDelay = 5000;
+                try {
+                    var response = await fetch(updatesUrl, {
+                        cache: 'no-store',
+                        credentials: 'same-origin',
+                        headers: { Accept: 'application/json' }
+                    });
+                    if (!response.ok) {
+                        throw new Error('Không thể kiểm tra trạng thái lịch hẹn (' + response.status + ').');
+                    }
+
+                    var payload = await response.json();
+                    if (!Array.isArray(payload.appointment_ids)
+                        || !payload.appointment_ids.every(function (id) {
+                            return Number.isSafeInteger(id) && id > 0;
+                        })) {
+                        throw new Error('Dữ liệu trạng thái lịch hẹn không hợp lệ.');
+                    }
+
+                    var currentIds = new Set(payload.appointment_ids.map(String));
+                    if (knownIds === null) {
+                        knownIds = currentIds;
+                    } else {
+                        var newlyConfirmedId = Array.from(currentIds).find(function (id) {
+                            return !knownIds.has(id);
+                        });
+                        knownIds = currentIds;
+
+                        if (newlyConfirmedId !== undefined) {
+                            var targetPath = appointmentsPath + '/' + newlyConfirmedId;
+                            if (window.location.pathname.replace(/\/$/, '') === targetPath) {
+                                window.location.reload();
+                            } else {
+                                window.location.assign(appointmentBaseUrl + encodeURIComponent(newlyConfirmedId));
+                            }
+                            return;
+                        }
+                    }
+                } catch (error) {
+                    console.error('Lỗi theo dõi trạng thái xác nhận lịch hẹn:', error);
+                    nextDelay = 15000;
+                }
+
+                window.setTimeout(checkForConfirmedAppointments, nextDelay);
+            }
+
+            checkForConfirmedAppointments();
+        }());
+    </script>
+<?php endif; ?>

@@ -66,6 +66,18 @@ final class AppointmentController extends Controller
         ));
     }
 
+    public function confirmedUpdates(Request $request): Response
+    {
+        $customerId = (int) $_SESSION['user_id'];
+        $appointmentIds = (new Appointment(Database::connection($this->databaseConfig)))
+            ->confirmedAppointmentIdsForCustomer($customerId);
+
+        return Response::json(json_encode(
+            ['appointment_ids' => $appointmentIds],
+            JSON_THROW_ON_ERROR
+        ));
+    }
+
     public function store(Request $request): Response
     {
         $input = $request->body();
