@@ -481,6 +481,22 @@ final class Appointment
     }
 
     /**
+     * @return list<int>
+     */
+    public function confirmedAppointmentIdsForCustomer(int $customerId): array
+    {
+        $statement = $this->pdo->prepare(
+            "SELECT id
+             FROM appointments
+             WHERE user_id = :user_id AND status = 'confirmed'
+             ORDER BY updated_at DESC, id DESC"
+        );
+        $statement->execute(['user_id' => $customerId]);
+
+        return array_map('intval', $statement->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
      * Khách hàng gửi trạng thái muốn hủy lịch hoặc hủy lịch ngay (khi chưa tiếp nhận).
      *
      * @param string $mode 'request' (Muốn hủy lịch) | 'immediate' (Hủy luôn)

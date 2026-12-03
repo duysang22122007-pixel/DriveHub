@@ -105,6 +105,7 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $router->get('/appointments/availability', [$appointmentController, 'availability'], [$authenticated, $customer]);
     $router->post('/appointments', [$appointmentController, 'store'], [$authenticated, $customer, $verifyCsrf]);
     $router->get('/appointments', [$appointmentController, 'history'], [$authenticated, $customer]);
+    $router->get('/appointments/confirmed-updates', [$appointmentController, 'confirmedUpdates'], [$authenticated, $customer]);
     $router->get('/appointments/{id}', [$appointmentController, 'show'], [$authenticated, $customer]);
     $router->post('/appointments/{id}/cancel', [$appointmentController, 'cancel'], [$authenticated, $customer, $verifyCsrf]);
     $router->post('/appointments/{id}/cancel-withdraw', [$appointmentController, 'withdrawCancel'], [$authenticated, $customer, $verifyCsrf]);
