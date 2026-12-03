@@ -94,6 +94,11 @@ require __DIR__ . '/../../partials/customer-header.php';
                     <?php if ($appointment['status'] === 'rejected' && is_string($appointment['rejection_reason'] ?? null) && trim($appointment['rejection_reason']) !== ''): ?>
                         <p class="notice error"><strong>Lý do từ chối:</strong> <?= nl2br(e($appointment['rejection_reason'])) ?></p>
                     <?php endif; ?>
+                    <?php if ($appointment['status'] === 'confirmed'): ?>
+                        <p class="notice" role="status" style="background:#ecfdf3;color:#067647;border-color:#abefc6">
+                            <strong>Lịch hẹn của bạn đã được gara xác nhận.</strong>
+                        </p>
+                    <?php endif; ?>
                     <?php if (($appointment['cancellation_status'] ?? 'none') === 'requested' && in_array($appointment['status'], ['pending', 'confirmed'], true)): ?>
                         <p class="notice" role="status" style="background:#fff1e6;color:#9a3412">Trạng thái <strong>Muốn hủy lịch</strong> đã được cập nhật sang Admin (trạng thái gốc: <?= e($statusLabel) ?>).</p>
                     <?php elseif (($appointment['cancellation_status'] ?? 'none') === 'rejected'): ?>

@@ -213,7 +213,12 @@ final class AdminAppointmentController extends Controller
                 return Response::redirect(url('admin/appointments'));
             }
 
-            flash('success', 'Trạng thái lịch hẹn đã được cập nhật.');
+            flash(
+                'success',
+                $status === 'confirmed'
+                    ? 'Lịch hẹn đã được xác nhận và trạng thái khách hàng đã đồng bộ.'
+                    : 'Trạng thái lịch hẹn đã được cập nhật.'
+            );
         } catch (InvalidArgumentException $exception) {
             flash('error', $exception->getMessage());
         } catch (PDOException $exception) {

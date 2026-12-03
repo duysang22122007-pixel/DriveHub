@@ -65,6 +65,11 @@ require __DIR__ . '/../../partials/customer-header.php';
                     <?php if (is_string($appointment['cancellation_reason']) && trim($appointment['cancellation_reason']) !== ''): ?><br>Lý do: <?= nl2br(e($appointment['cancellation_reason'])) ?><?php endif; ?>
                 </div>
             <?php endif; ?>
+            <?php if ($appointment['status'] === 'confirmed'): ?>
+                <div class="notice" role="status" style="background:#ecfdf3;color:#067647;border-color:#abefc6">
+                    <strong>Lịch hẹn của bạn đã được gara xác nhận.</strong>
+                </div>
+            <?php endif; ?>
             <?php if ($maintenanceStatus !== null): ?><p>Phiếu sửa chữa: <?= e($maintenanceStatus) ?></p><?php endif; ?>
             <?php if ($appointment['status'] === 'rejected' && is_string($appointment['rejection_reason'] ?? null) && trim($appointment['rejection_reason']) !== ''): ?>
                 <div class="notice error" role="status"><strong>Lý do từ chối:</strong><br><?= nl2br(e($appointment['rejection_reason'])) ?></div>
