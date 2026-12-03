@@ -501,7 +501,7 @@ require __DIR__ . '/partials/customer-header.php';
                 <p class="footer-copy">Nền tảng quản lý chăm sóc và sửa chữa ô tô, kết nối thông tin phương tiện, lịch dịch vụ và lịch sử bảo dưỡng.</p>
             </div>
             <nav class="footer-links" aria-label="Điều hướng chân trang">
-                <a href="#services">Dịch vụ</a><a href="#process">Quy trình</a><a href="#contact">Liên hệ</a>
+                <a href="<?= e(url('about')) ?>">Giới thiệu</a><a href="#services">Dịch vụ</a><a href="#process">Quy trình</a><a href="<?= e(url('faq')) ?>">Câu hỏi thường gặp</a><a href="#contact">Liên hệ</a>
                 <a href="<?= e($accountAction) ?>"><?= e($accountLabel) ?></a>
             </nav>
         </div>

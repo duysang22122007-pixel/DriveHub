@@ -24,6 +24,7 @@ $adminIcon = static function (string $name): string {
         'model' => '<path d="M4 7h16v10H4V7Zm3 3h4M7 13h6M15 10h2M15 13h2"/>',
         'import' => '<path d="M12 3v11m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/>',
         'review' => '<path d="M9 11l2 2 4-5M5 4h14v16H5V4Z"/>',
+        'faq' => '<circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.4 2-2.4 3.7M12 17h.01"/>',
         'chevron' => '<path d="m9 6 6 6-6 6"/>',
         'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
         'arrow' => '<path d="M5 12h14m-5-5 5 5-5 5"/>',
@@ -52,6 +53,9 @@ $adminNavGroups = [
     ],
     'Dịch vụ' => [
         ['key' => 'services', 'label' => 'Quản lý dịch vụ', 'href' => url('admin/services'), 'icon' => 'model'],
+    ],
+    'Hỗ trợ' => [
+        ['key' => 'faq', 'label' => 'Câu hỏi thường gặp', 'href' => url('admin/faq'), 'icon' => 'faq'],
     ],
     'Danh mục xe' => [
         ['key' => 'brands', 'label' => 'Hãng xe', 'href' => url('admin/brands'), 'icon' => 'brand'],

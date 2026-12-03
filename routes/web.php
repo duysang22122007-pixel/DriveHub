@@ -16,6 +16,7 @@ use App\Controllers\CustomerInvoiceController;
 use App\Controllers\VehicleController;
 use App\Controllers\ProfileController;
 use App\Controllers\ServiceController;
+use App\Controllers\FaqController;
 use App\Core\Router;
 use App\Middleware\Authenticated;
 use App\Middleware\GuestOnly;
@@ -37,6 +38,7 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $customerInvoiceController = new CustomerInvoiceController($databaseConfig, $garageConfig);
     $profileController = new ProfileController($databaseConfig);
     $serviceController = new ServiceController($databaseConfig, $garageConfig);
+    $faqController = new FaqController($databaseConfig);
     $guestOnly = new GuestOnly($databaseConfig);
     $authenticated = new Authenticated($databaseConfig);
     $verifyCsrf = new VerifyCsrfToken();
@@ -162,4 +164,14 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $router->post('/forgot-password', [$profileController, 'processForgotPassword'], [$guestOnly, $verifyCsrf]);
     $router->get('/reset-password/{token}', [$profileController, 'showResetPassword'], [$guestOnly]);
     $router->post('/reset-password/{token}', [$profileController, 'processResetPassword'], [$guestOnly, $verifyCsrf]);
+
+    $router->get('/about', [$homeController, 'about']);
+    $router->get('/contact', [$homeController, 'contact']);
+    $router->post('/contact', [$homeController, 'submitContact'], [$verifyCsrf]);
+    $router->get('/faq', [$faqController, 'index']);
+
+    $router->get('/admin/faq', [$faqController, 'adminIndex'], [$authenticated, $admin]);
+    $router->post('/admin/faq/save', [$faqController, 'save'], [$authenticated, $admin, $verifyCsrf]);
+    $router->post('/admin/faq/{id}/toggle', [$faqController, 'toggleStatus'], [$authenticated, $admin, $verifyCsrf]);
+    $router->post('/admin/faq/{id}/delete', [$faqController, 'delete'], [$authenticated, $admin, $verifyCsrf]);
 };
