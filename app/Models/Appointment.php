@@ -223,9 +223,26 @@ final class Appointment
                     trim((string) $reason) === '' ? null : trim((string) $reason)
                 );
             }
+            if ($update->rowCount() !== 1) {
+                $this->pdo->rollBack();
+
+                return false;
+            }
+
+            $verification = $this->pdo->prepare(
+                'SELECT status FROM appointments WHERE id = :id LIMIT 1'
+            );
+            $verification->execute(['id' => $appointmentId]);
+            $persistedStatus = $verification->fetchColumn();
+            if ($persistedStatus !== $status) {
+                $this->pdo->rollBack();
+
+                return false;
+            }
+
             $this->pdo->commit();
 
-            return $update->rowCount() === 1;
+            return true;
         } catch (Throwable $exception) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
