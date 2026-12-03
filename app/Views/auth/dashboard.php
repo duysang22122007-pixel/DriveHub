@@ -139,7 +139,75 @@ ob_start();
             <?php endif; ?>
         </div>
     </section>
+
+    <section class="panel dashboard-panel" aria-labelledby="monthly-revenue-title">
+        <div class="panel-head">
+            <div>
+                <h2 class="panel-title" id="monthly-revenue-title">Doanh thu theo tháng</h2>
+                <p class="panel-description">Tổng tiền thu được từ các giao dịch thanh toán thành công.</p>
+            </div>
+        </div>
+        <div class="panel-body">
+            <div class="revenue-chart-wrap">
+                <canvas id="revenueChart"></canvas>
+            </div>
+        </div>
+    </section>
 </div>
+
+<?php
+$monthlyRevenueJson = json_encode(array_column($stats['monthlyRevenue'] ?? [], 'revenue'));
+$monthlyRevenueLabels = json_encode(array_column($stats['monthlyRevenue'] ?? [], 'month'));
+$pageStyles = (string) ($pageStyles ?? '') . '
+.revenue-chart-wrap{position:relative;height:260px;width:100%}
+.revenue-chart-wrap canvas{display:block!important;width:100%!important;height:260px!important}
+';
+?>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('revenueChart');
+    if (ctx) {
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: <?= $monthlyRevenueLabels ?>.map(month => {
+                    const [year, monthNumber] = month.split('-');
+                    return `T${Number(monthNumber)}/${year}`;
+                }),
+                datasets: [{
+                    label: 'Doanh thu (VNĐ)',
+                    data: <?= $monthlyRevenueJson ?>,
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 4,
+                    pointHoverRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(ctx.parsed.y)
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: value => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value)
+                        }
+                    }
+                }
+            }
+        });
+    }
+</script>
 <?php
 $content = ob_get_clean();
 require BASE_PATH . '/app/Views/admin/_layout.php';

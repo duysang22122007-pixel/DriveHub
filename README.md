@@ -89,6 +89,7 @@ Repair-ticket and payment workflows, customer reviews, and a completed-operation
 10. For deployed environments, set `APP_ENV=production`, configure a valid `MAIL_FROM`, and configure PHP's `mail()` transport. In `APP_ENV=local`, submitting an active account email redirects directly to the password reset form for development only.
 11. Configure the web server document root to `DriveHub/public`. Alternatively, visit `http://localhost/DriveHub/public/` when using Laragon's default document root.
 12. Ensure PHP can write to `storage/logs` and `public/assets/images/vehicle-catalog`.
+13. In phpMyAdmin, select/import `database/phpmyadmin_setup.sql` after backing up `autocare_hub`. It safely creates the FAQ and contact-message tables if missing and inserts the initial FAQs only once. Do not import `database/schema.sql` into the existing database.
 
 The root `index.php` and root `.htaccess` support Laragon's folder-based local URL, including mapping `/assets/...` requests to `public/assets/`. For deployment, use `public/` as the document root; the root rules also deny direct requests to application source and configuration paths.
 

@@ -19,6 +19,7 @@ final class AdminDashboard
      *     pendingAppointments: int,
      *     activeTickets: int,
      *     revenue: float,
+     *     monthlyRevenue: list<array{month: string, revenue: float}>,
      *     appointmentStatuses: list<array<string, mixed>>,
      *     recentAppointments: list<array<string, mixed>>
      * }
@@ -42,6 +43,7 @@ final class AdminDashboard
             'revenue' => (float) $this->pdo->query(
                 "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'success'"
             )->fetchColumn(),
+            'monthlyRevenue' => $this->monthlyRevenue(),
             'appointmentStatuses' => $this->pdo->query(
                 "SELECT status, COUNT(*) AS total
                  FROM appointments
@@ -67,5 +69,37 @@ final class AdminDashboard
                  LIMIT 8'
             )->fetchAll(),
         ];
+    }
+
+    /** @return list<array{month: string, revenue: float}> */
+    private function monthlyRevenue(): array
+    {
+        $rows = $this->pdo->query(
+            "SELECT DATE_FORMAT(paid_at, '%Y-%m') AS month, COALESCE(SUM(amount), 0) AS revenue
+             FROM payments
+             WHERE status = 'success' AND paid_at IS NOT NULL
+             GROUP BY DATE_FORMAT(paid_at, '%Y-%m')
+             ORDER BY month DESC
+             LIMIT 12"
+        )->fetchAll();
+
+        $revenuesByMonth = [];
+        foreach ($rows as $row) {
+            $revenuesByMonth[(string) $row['month']] = (float) $row['revenue'];
+        }
+
+        $result = [];
+        $monthCursor = new \DateTimeImmutable('first day of this month');
+        $monthCursor = $monthCursor->modify('-11 months');
+        for ($index = 0; $index < 12; $index++) {
+            $monthKey = $monthCursor->format('Y-m');
+            $result[] = [
+                'month' => $monthKey,
+                'revenue' => $revenuesByMonth[$monthKey] ?? 0.0,
+            ];
+            $monthCursor = $monthCursor->modify('+1 month');
+        }
+
+        return $result;
     }
 }
