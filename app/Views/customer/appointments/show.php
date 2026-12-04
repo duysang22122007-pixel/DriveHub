@@ -55,7 +55,7 @@ require __DIR__ . '/../../partials/customer-header.php';
                 <?php if ($cancellationStatus === 'requested' && in_array($appointment['status'], ['pending', 'confirmed'], true)): ?>
                     <span class="status want-cancel">Muốn hủy lịch</span>
                 <?php endif; ?>
-                <span class="status <?= e($appointment['status']) ?>"><?= e($statusLabel) ?></span>
+                <span id="customer-appointment-status-badge" class="status <?= e($appointment['status']) ?>"><?= e($statusLabel) ?></span>
             </p>
             <?php if ($cancellationStatus !== 'none'): ?>
                 <div class="notice <?= $cancellationStatus === 'rejected' ? 'error' : '' ?>" role="status">
@@ -65,11 +65,9 @@ require __DIR__ . '/../../partials/customer-header.php';
                     <?php if (is_string($appointment['cancellation_reason']) && trim($appointment['cancellation_reason']) !== ''): ?><br>Lý do: <?= nl2br(e($appointment['cancellation_reason'])) ?><?php endif; ?>
                 </div>
             <?php endif; ?>
-            <?php if ($appointment['status'] === 'confirmed'): ?>
-                <div class="notice" role="status" style="background:#ecfdf3;color:#067647;border-color:#abefc6">
-                    <strong>Lịch hẹn của bạn đã được gara xác nhận.</strong>
-                </div>
-            <?php endif; ?>
+            <div id="customer-appointment-confirmed-notice" class="notice" role="status" style="background:#ecfdf3;color:#067647;border-color:#abefc6"<?= $appointment['status'] === 'confirmed' ? '' : ' hidden' ?>>
+                <strong>Lịch hẹn của bạn đã được gara xác nhận.</strong>
+            </div>
             <?php if ($maintenanceStatus !== null): ?><p>Phiếu sửa chữa: <?= e($maintenanceStatus) ?></p><?php endif; ?>
             <?php if ($appointment['status'] === 'rejected' && is_string($appointment['rejection_reason'] ?? null) && trim($appointment['rejection_reason']) !== ''): ?>
                 <div class="notice error" role="status"><strong>Lý do từ chối:</strong><br><?= nl2br(e($appointment['rejection_reason'])) ?></div>
@@ -101,6 +99,15 @@ require __DIR__ . '/../../partials/customer-header.php';
             </dl>
             <div class="summary-total">Tổng khởi điểm tham khảo <span><?= !$hasCompleteReferencePrices ? 'Chưa đủ giá tham khảo' : e(number_format($referenceTotal, 0, ',', '.') . ' ₫') ?></span></div>
             <p class="summary-note">Đây là giá tham khảo đã lưu tại thời điểm gửi; không thay thế báo giá cuối cùng của gara.</p>
+
+            <?php if ($invoice === null && !in_array($appointment['status'], ['rejected', 'cancelled'], true)): ?>
+                <?php
+                $paymentAmount = $referenceTotal;
+                $paymentReference = (string) $appointment['appointment_code'] . ' ' . (string) $appointment['license_plate'];
+                $paymentInvoiceId = null;
+                require __DIR__ . '/../partials/payment-options.php';
+                ?>
+            <?php endif; ?>
 
             <?php if (!empty($ticket)): ?>
                 <?php
@@ -235,6 +242,16 @@ require __DIR__ . '/../../partials/customer-header.php';
                     <?php endif; ?>
                 </dl>
 
+                <?php
+                $invoiceRemaining = max(0.0, (float) $invoice['total_amount'] - (float) $invoice['amount_paid']);
+                if ($invoiceRemaining > 0 && $invoice['status'] !== 'cancelled'):
+                    $paymentAmount = $invoiceRemaining;
+                    $paymentReference = (string) $invoice['invoice_code'] . ' ' . (string) $invoice['license_plate'];
+                    $paymentInvoiceId = (int) $invoice['id'];
+                    require __DIR__ . '/../partials/payment-options.php';
+                endif;
+                ?>
+
                 <?php if ($invoice['status'] === 'paid'): ?>
                     <div id="review-form" style="margin-top:22px;padding:18px;border:1px solid #c9f0d9;border-radius:12px;background:#f7fcf9">
                         <h2 style="margin:0 0 8px">Biểu mẫu đánh giá dịch vụ</h2>
@@ -332,5 +349,58 @@ require __DIR__ . '/../../partials/customer-header.php';
     </div>
 </main>
 <footer class="site-footer">AutoCare Hub · Cảm ơn bạn đã gửi yêu cầu.</footer>
+<script>
+    (function () {
+        var appointmentId = <?= (int) $appointment['id'] ?>;
+        var currentStatus = <?= json_encode((string) $appointment['status'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+        var currentCancelStatus = <?= json_encode((string) $cancellationStatus, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+        var currentTicketId = <?= json_encode($appointment['maintenance_ticket_id'] !== null ? (int) $appointment['maintenance_ticket_id'] : null) ?>;
+        var pollUrl = <?= json_encode(url('appointments/confirmed-updates?id=' . (int) $appointment['id']), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+        var badgeEl = document.getElementById('customer-appointment-status-badge');
+        var noticeEl = document.getElementById('customer-appointment-confirmed-notice');
+
+        async function syncByAppointmentId() {
+            var nextDelay = 4000;
+            try {
+                var response = await fetch(pollUrl, {
+                    cache: 'no-store',
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json' }
+                });
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status);
+                }
+                var payload = await response.json();
+                var item = payload && payload.appointment ? payload.appointment : null;
+                if (item && Number(item.id) === appointmentId) {
+                    var needsFullReload = item.cancellation_status !== currentCancelStatus
+                        || item.maintenance_ticket_id !== currentTicketId
+                        || (item.status === 'rejected' && currentStatus !== 'rejected');
+
+                    if (needsFullReload) {
+                        window.location.reload();
+                        return;
+                    }
+
+                    if (item.status !== currentStatus) {
+                        currentStatus = item.status;
+                        if (badgeEl) {
+                            badgeEl.className = 'status ' + item.status;
+                            badgeEl.textContent = item.status_label || item.status;
+                        }
+                        if (noticeEl) {
+                            noticeEl.hidden = item.status !== 'confirmed';
+                        }
+                    }
+                }
+            } catch (error) {
+                nextDelay = 12000;
+            }
+            window.setTimeout(syncByAppointmentId, nextDelay);
+        }
+
+        window.setTimeout(syncByAppointmentId, 4000);
+    }());
+</script>
 </body>
 </html>

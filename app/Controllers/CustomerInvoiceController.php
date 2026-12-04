@@ -93,7 +93,72 @@ final class CustomerInvoiceController extends Controller
             'paymentStatuses' => Invoice::PAYMENT_STATUS_LABELS,
             'review' => (new Review($pdo))->findByTicketId((int) $invoice['ticket_id']),
             'garage' => $this->garage,
+            'success' => flash('success'),
+            'error' => flash('error'),
         ]);
+    }
+
+    /**
+     * @param array<string, string> $parameters
+     */
+    public function pay(Request $request, array $parameters): Response
+    {
+        $invoiceId = filter_var($parameters['id'] ?? null, FILTER_VALIDATE_INT);
+        if ($invoiceId === false || $invoiceId < 1) {
+            return Response::notFound();
+        }
+
+        $customerId = (int) $_SESSION['user_id'];
+        $pdo = Database::connection($this->databaseConfig);
+        $invoiceModel = new Invoice($pdo);
+        $invoice = $invoiceModel->findForCustomer((int) $invoiceId, $customerId);
+        if ($invoice === null) {
+            return Response::notFound();
+        }
+
+        $method = $request->input('payment_method');
+        if (!is_string($method) || !in_array($method, ['cash', 'bank_transfer'], true)) {
+            flash('error', 'Vui lòng chọn phương thức thanh toán hợp lệ.');
+
+            return Response::redirect(url('invoices/' . $invoiceId));
+        }
+
+        $remaining = round(max(0.0, (float) $invoice['total_amount'] - (float) $invoice['amount_paid']), 2);
+        if ($remaining <= 0 || $invoice['status'] === 'paid' || $invoice['status'] === 'cancelled') {
+            flash('error', 'Hóa đơn này không còn số tiền cần thanh toán.');
+
+            return Response::redirect(url('invoices/' . $invoiceId));
+        }
+
+        try {
+            if ($method === 'cash') {
+                $invoiceModel->recordPayment(
+                    (int) $invoice['ticket_id'],
+                    'cash',
+                    $remaining,
+                    'CASH-' . $invoice['invoice_code'],
+                    'pending'
+                );
+                flash('success', 'Đã ghi nhận yêu cầu thanh toán tiền mặt tại gara. Vui lòng thanh toán tại quầy thu ngân.');
+            } else {
+                $txCode = 'QR-' . $invoice['invoice_code'] . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
+                $invoiceModel->recordPayment(
+                    (int) $invoice['ticket_id'],
+                    'bank_transfer',
+                    $remaining,
+                    $txCode,
+                    'success'
+                );
+                flash('success', 'Thanh toán chuyển khoản qua mã QR thành công! Hóa đơn đã được cập nhật.');
+            }
+        } catch (\InvalidArgumentException $exception) {
+            flash('error', $exception->getMessage());
+        } catch (\PDOException $exception) {
+            error_log('Customer invoice payment failed: ' . $exception->getMessage());
+            flash('error', 'Không thể xử lý thanh toán lúc này. Vui lòng thử lại.');
+        }
+
+        return Response::redirect(url('invoices/' . $invoiceId));
     }
 
     public function repairs(Request $request): Response

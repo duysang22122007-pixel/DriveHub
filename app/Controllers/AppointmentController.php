@@ -69,12 +69,37 @@ final class AppointmentController extends Controller
     public function confirmedUpdates(Request $request): Response
     {
         $customerId = (int) $_SESSION['user_id'];
-        $appointmentIds = (new Appointment(Database::connection($this->databaseConfig)))
-            ->confirmedAppointmentIdsForCustomer($customerId);
+        $model = new Appointment(Database::connection($this->databaseConfig));
+        $appointmentIds = $model->confirmedAppointmentIdsForCustomer($customerId);
+        $appointmentStatuses = $model->appointmentStatusesForCustomer($customerId);
+        $notifications = $model->unreadStatusNotificationsForCustomer($customerId);
+
+        $requestedId = filter_var($request->input('id'), FILTER_VALIDATE_INT);
+        $appointmentData = null;
+        if ($requestedId !== false && $requestedId > 0) {
+            $row = $model->findForCustomer((int) $requestedId, $customerId);
+            if ($row !== null) {
+                $statuses = $this->statuses();
+                $statusKey = (string) $row['status'];
+                $appointmentData = [
+                    'id' => (int) $row['id'],
+                    'status' => $statusKey,
+                    'status_label' => $statuses[$statusKey] ?? $statusKey,
+                    'cancellation_status' => (string) ($row['cancellation_status'] ?? 'none'),
+                    'maintenance_ticket_id' => $row['maintenance_ticket_id'] !== null ? (int) $row['maintenance_ticket_id'] : null,
+                    'rejection_reason' => $row['rejection_reason'] ?? null,
+                ];
+            }
+        }
 
         return Response::json(json_encode(
-            ['appointment_ids' => $appointmentIds],
-            JSON_THROW_ON_ERROR
+            [
+                'appointment_ids' => $appointmentIds,
+                'appointment_statuses' => $appointmentStatuses,
+                'notifications' => $notifications,
+                'appointment' => $appointmentData,
+            ],
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE
         ));
     }
 
@@ -237,6 +262,7 @@ final class AppointmentController extends Controller
         if ($appointment === null) {
             return Response::notFound();
         }
+        $catalog->markAppointmentNotificationsRead($appointmentId, $customerId);
 
         $user = (new User($pdo))->findById($customerId);
         $ticketModel = new MaintenanceTicket($pdo);

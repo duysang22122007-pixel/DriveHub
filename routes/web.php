@@ -123,6 +123,7 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $router->get('/repairs', [$customerInvoiceController, 'repairs'], [$authenticated, $customer]);
     $router->get('/invoices', [$customerInvoiceController, 'index'], [$authenticated, $customer]);
     $router->get('/invoices/{id}', [$customerInvoiceController, 'show'], [$authenticated, $customer]);
+    $router->post('/invoices/{id}/pay', [$customerInvoiceController, 'pay'], [$authenticated, $customer, $verifyCsrf]);
 
     $router->get('/admin/customers', [$adminController, 'customers'], [$authenticated, $admin]);
     $router->get('/admin/customers/{id}/detail', [$adminController, 'customerDetail'], [$authenticated, $admin]);
