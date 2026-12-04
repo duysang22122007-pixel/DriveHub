@@ -167,16 +167,19 @@ final class Appointment
         $this->pdo->beginTransaction();
         try {
             $select = $this->pdo->prepare(
-                'SELECT status FROM appointments WHERE id = :id LIMIT 1 FOR UPDATE'
+                'SELECT status, user_id, appointment_code FROM appointments WHERE id = :id LIMIT 1 FOR UPDATE'
             );
             $select->execute(['id' => $appointmentId]);
-            $currentStatus = $select->fetchColumn();
-            if ($currentStatus === false) {
+            $currentRow = $select->fetch();
+            if ($currentRow === false) {
                 $this->pdo->rollBack();
 
                 return false;
             }
-            if (!in_array($status, self::adminTransitionsFrom((string) $currentStatus), true)) {
+            $currentStatus = (string) $currentRow['status'];
+            $customerId = (int) $currentRow['user_id'];
+            $appointmentCode = (string) $currentRow['appointment_code'];
+            if (!in_array($status, self::adminTransitionsFrom($currentStatus), true)) {
                 throw new InvalidArgumentException('Không thể chuyển lịch hẹn từ trạng thái hiện tại sang trạng thái đã chọn.');
             }
 
@@ -239,6 +242,8 @@ final class Appointment
 
                 return false;
             }
+
+            $this->createStatusNotification($appointmentId, $customerId, $appointmentCode, $status);
 
             $this->pdo->commit();
 
@@ -494,6 +499,119 @@ final class Appointment
         $statement->execute(['user_id' => $customerId]);
 
         return array_map('intval', $statement->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function appointmentStatusesForCustomer(int $customerId): array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT id, status FROM appointments WHERE user_id = :user_id'
+        );
+        $statement->execute(['user_id' => $customerId]);
+
+        $map = [];
+        foreach ($statement->fetchAll() as $row) {
+            $map[(int) $row['id']] = (string) $row['status'];
+        }
+
+        return $map;
+    }
+
+    /**
+     * @return list<array{id: int, appointment_id: int, title: string, content: string, created_at: string}>
+     */
+    public function unreadStatusNotificationsForCustomer(int $customerId): array
+    {
+        $statement = $this->pdo->prepare(
+            "SELECT id, title, content, type, created_at
+             FROM notifications
+             WHERE user_id = :user_id
+               AND is_read = 0
+               AND type LIKE 'appointment_status:%'
+             ORDER BY created_at DESC, id DESC
+             LIMIT 5"
+        );
+        $statement->execute(['user_id' => $customerId]);
+
+        $items = [];
+        foreach ($statement->fetchAll() as $row) {
+            $parts = explode(':', (string) $row['type']);
+            $appointmentId = isset($parts[1]) ? (int) $parts[1] : 0;
+            if ($appointmentId < 1) {
+                continue;
+            }
+            $items[] = [
+                'id' => (int) $row['id'],
+                'appointment_id' => $appointmentId,
+                'title' => (string) $row['title'],
+                'content' => (string) $row['content'],
+                'created_at' => (string) $row['created_at'],
+            ];
+        }
+
+        return $items;
+    }
+
+    public function markAppointmentNotificationsRead(int $appointmentId, int $customerId): void
+    {
+        $statement = $this->pdo->prepare(
+            'UPDATE notifications
+             SET is_read = 1
+             WHERE user_id = :user_id
+               AND is_read = 0
+               AND type LIKE :type_prefix'
+        );
+        $statement->execute([
+            'user_id' => $customerId,
+            'type_prefix' => 'appointment_status:' . $appointmentId . ':%',
+        ]);
+    }
+
+    private function createStatusNotification(
+        int $appointmentId,
+        int $customerId,
+        string $appointmentCode,
+        string $status
+    ): void {
+        $messages = [
+            'confirmed' => [
+                'title' => 'Lịch hẹn ' . $appointmentCode . ' đã được gara xác nhận',
+                'content' => 'Lịch hẹn ' . $appointmentCode . ' của bạn đã được gara xác nhận. Vui lòng đưa xe đến đúng thời gian đã đặt.',
+            ],
+            'checked_in' => [
+                'title' => 'Xe của lịch hẹn ' . $appointmentCode . ' đã được tiếp nhận',
+                'content' => 'Gara đã tiếp nhận xe cho lịch hẹn ' . $appointmentCode . ' và đang tiến hành kiểm tra.',
+            ],
+            'rejected' => [
+                'title' => 'Lịch hẹn ' . $appointmentCode . ' không thể tiếp nhận',
+                'content' => 'Lịch hẹn ' . $appointmentCode . ' đã bị từ chối. Vui lòng xem chi tiết lý do trong mục Lịch hẹn.',
+            ],
+        ];
+        if (!isset($messages[$status])) {
+            return;
+        }
+
+        $type = 'appointment_status:' . $appointmentId . ':' . $status;
+        $exists = $this->pdo->prepare(
+            'SELECT 1 FROM notifications WHERE user_id = :user_id AND type = :type AND is_read = 0 LIMIT 1'
+        );
+        $exists->execute(['user_id' => $customerId, 'type' => $type]);
+        if ($exists->fetchColumn() !== false) {
+            return;
+        }
+
+        $insert = $this->pdo->prepare(
+            'INSERT INTO notifications (user_id, title, content, type, is_read)
+             VALUES (:user_id, :title, :content, :type, 0)'
+        );
+        $insert->execute([
+            'user_id' => $customerId,
+            'title' => $messages[$status]['title'],
+            'content' => $messages[$status]['content'],
+            'type' => $type,
+        ]);
     }
 
     /**

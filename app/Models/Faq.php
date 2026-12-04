@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use PDO;
+use PDOException;
 
 final class Faq
 {
@@ -27,35 +28,56 @@ final class Faq
 
         $sql .= ' ORDER BY sort_order ASC, id ASC';
 
-        $statement = $this->pdo->prepare($sql);
-        $statement->execute($parameters);
+        try {
+            $statement = $this->pdo->prepare($sql);
+            $statement->execute($parameters);
 
-        return $statement->fetchAll();
+            return $statement->fetchAll();
+        } catch (PDOException $exception) {
+            if ($this->isMissingTable($exception)) {
+                return [];
+            }
+            throw $exception;
+        }
     }
 
     /** @return list<array{id: int, question: string, answer: string, category: string|null, sort_order: int, status: int}> */
     public function listAll(): array
     {
-        $statement = $this->pdo->query(
-            'SELECT id, question, answer, category, sort_order, status
-             FROM faqs
-             ORDER BY category IS NULL, category, sort_order ASC, id ASC'
-        );
+        try {
+            $statement = $this->pdo->query(
+                'SELECT id, question, answer, category, sort_order, status
+                 FROM faqs
+                 ORDER BY category IS NULL, category, sort_order ASC, id ASC'
+            );
 
-        return $statement->fetchAll();
+            return $statement->fetchAll();
+        } catch (PDOException $exception) {
+            if ($this->isMissingTable($exception)) {
+                return [];
+            }
+            throw $exception;
+        }
     }
 
     /** @return list<string> */
     public function listCategories(): array
     {
-        $statement = $this->pdo->query(
-            'SELECT DISTINCT category FROM faqs WHERE category IS NOT NULL AND category <> \'\' ORDER BY category ASC'
-        );
+        try {
+            $statement = $this->pdo->query(
+                'SELECT DISTINCT category FROM faqs WHERE category IS NOT NULL AND category <> \'\' ORDER BY category ASC'
+            );
 
-        return array_map(
-            static fn (array $row): string => (string) $row['category'],
-            $statement->fetchAll()
-        );
+            return array_map(
+                static fn (array $row): string => (string) $row['category'],
+                $statement->fetchAll()
+            );
+        } catch (PDOException $exception) {
+            if ($this->isMissingTable($exception)) {
+                return [];
+            }
+            throw $exception;
+        }
     }
 
     /** @return array{id: int, question: string, answer: string, category: string|null, sort_order: int, status: int}|null */
@@ -152,5 +174,11 @@ final class Faq
         $statement->execute([':id' => $id]);
 
         return $statement->fetchColumn() !== false;
+    }
+
+    private function isMissingTable(PDOException $exception): bool
+    {
+        return $exception->getCode() === '42S02'
+            || str_contains($exception->getMessage(), '42S02');
     }
 }

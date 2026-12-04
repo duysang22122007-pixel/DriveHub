@@ -43,7 +43,19 @@ $paymentBadgeClass = [
         .totals-box{max-width:380px;margin-left:auto;display:grid;gap:8px;padding:16px;border:1px solid #e3eaf1;border-radius:12px;background:#f8fafc}
         .totals-row{display:flex;justify-content:space-between;gap:12px;font-size:.92rem}
         .totals-row.grand{padding-top:8px;border-top:1px solid #d1dbe5;font-size:1.08rem;font-weight:800;color:#123b5d}
-        @media(max-width:680px){.invoice-meta-grid{grid-template-columns:1fr}.totals-box{max-width:none}}
+        .pay-section{margin-top:24px;padding:22px;border:1px solid #d5e3f3;border-radius:14px;background:#f8fbff}
+        .pay-methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+        .pay-option{display:flex;align-items:flex-start;gap:12px;padding:16px;border:2px solid #dce5ee;border-radius:12px;background:#fff;cursor:pointer;transition:border-color .16s ease,background .16s ease}
+        .pay-option:hover{border-color:#93c5fd}
+        .pay-option.is-active{border-color:#2563eb;background:#f0f6ff}
+        .pay-option input{margin-top:3px;width:18px;height:18px;accent-color:#2563eb}
+        .pay-panel{margin-top:16px;padding:18px;border:1px solid #dce5ee;border-radius:12px;background:#fff}
+        .qr-layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:20px;align-items:center}
+        .qr-box{display:grid;place-items:center;padding:12px;border:1px solid #e3eaf1;border-radius:12px;background:#fff}
+        .bank-info{display:grid;gap:8px;font-size:.9rem;color:#253f55}
+        .bank-row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed #e7edf3}
+        .bank-row:last-child{border-bottom:0}
+        @media(max-width:680px){.invoice-meta-grid,.pay-methods,.qr-layout{grid-template-columns:1fr}.totals-box{max-width:none}}
         @media print{.customer-topline,.customer-site-header,.no-print,.site-footer{display:none!important}body{background:#fff}main{width:100%;padding:0}.invoice-paper{border:0;box-shadow:none;padding:0}}
     </style>
 </head>
@@ -65,6 +77,13 @@ require __DIR__ . '/../../partials/customer-header.php';
             <button class="button" type="button" onclick="window.print()">In hóa đơn</button>
         </div>
     </div>
+
+    <?php if (is_string($success ?? null) && $success !== ''): ?>
+        <div class="notice no-print" role="status" style="margin-bottom:16px"><?= e($success) ?></div>
+    <?php endif; ?>
+    <?php if (is_string($error ?? null) && $error !== ''): ?>
+        <div class="notice error no-print" role="alert" style="margin-bottom:16px"><?= e($error) ?></div>
+    <?php endif; ?>
 
     <article class="invoice-paper">
         <div class="invoice-header">
@@ -162,6 +181,15 @@ require __DIR__ . '/../../partials/customer-header.php';
                 </div>
             <?php endif; ?>
         </div>
+
+        <?php if ($remaining > 0 && $invStatus !== 'cancelled'): ?>
+            <?php
+            $paymentAmount = $remaining;
+            $paymentReference = (string) $invoice['invoice_code'] . ' ' . (string) $invoice['license_plate'];
+            $paymentInvoiceId = (int) $invoice['id'];
+            require __DIR__ . '/../partials/payment-options.php';
+            ?>
+        <?php endif; ?>
 
         <?php if ($invStatus === 'paid' && $review === null): ?>
             <div class="no-print" style="margin-top:20px;padding:16px;border:1px solid #c9f0d9;border-radius:12px;background:#ecfdf3;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">

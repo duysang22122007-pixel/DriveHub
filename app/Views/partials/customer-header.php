@@ -92,13 +92,55 @@ $customerHeaderGarage = is_array($garage ?? null)
     </div>
 </header>
 <?php if ($customerHeaderRole === 'customer'): ?>
+    <div id="customer-status-banner" hidden style="background:#ecfdf3;border-bottom:1px solid #abefc6;color:#067647;padding:10px 0;font-size:.9rem;">
+        <div class="customer-header-container" id="customer-status-banner-list" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;"></div>
+    </div>
     <script>
         (function () {
             var updatesUrl = <?= json_encode(url('appointments/confirmed-updates'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
             var appointmentsUrl = <?= json_encode(url('appointments'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
             var appointmentsPath = new URL(appointmentsUrl, window.location.href).pathname.replace(/\/$/, '');
             var appointmentBaseUrl = appointmentsUrl.replace(/\/$/, '') + '/';
+            var bannerEl = document.getElementById('customer-status-banner');
+            var bannerListEl = document.getElementById('customer-status-banner-list');
             var knownIds = null;
+            var knownStatuses = null;
+
+            function renderNotifications(items) {
+                if (!bannerEl || !bannerListEl) {
+                    return;
+                }
+                if (!Array.isArray(items) || items.length === 0) {
+                    bannerEl.hidden = true;
+                    bannerListEl.innerHTML = '';
+                    return;
+                }
+
+                var first = items[0];
+                bannerListEl.innerHTML = '';
+
+                var textWrap = document.createElement('div');
+                var strong = document.createElement('strong');
+                strong.textContent = String(first.title || 'Lịch hẹn của bạn đã được cập nhật.');
+                textWrap.appendChild(strong);
+                if (items.length > 1) {
+                    var extra = document.createElement('span');
+                    extra.style.marginLeft = '8px';
+                    extra.textContent = '(+' + (items.length - 1) + ' thông báo mới)';
+                    textWrap.appendChild(extra);
+                }
+
+                var link = document.createElement('a');
+                link.href = appointmentBaseUrl + encodeURIComponent(String(first.appointment_id));
+                link.textContent = 'Xem chi tiết lịch hẹn →';
+                link.style.fontWeight = '700';
+                link.style.color = '#067647';
+                link.style.textDecoration = 'underline';
+
+                bannerListEl.appendChild(textWrap);
+                bannerListEl.appendChild(link);
+                bannerEl.hidden = false;
+            }
 
             async function checkForConfirmedAppointments() {
                 var nextDelay = 5000;
@@ -118,6 +160,26 @@ $customerHeaderGarage = is_array($garage ?? null)
                             return Number.isSafeInteger(id) && id > 0;
                         })) {
                         throw new Error('Dữ liệu trạng thái lịch hẹn không hợp lệ.');
+                    }
+
+                    renderNotifications(payload.notifications);
+
+                    var statusMap = payload.appointment_statuses && typeof payload.appointment_statuses === 'object'
+                        ? payload.appointment_statuses
+                        : null;
+                    var currentPath = window.location.pathname.replace(/\/$/, '');
+                    var onAppointmentsList = currentPath === appointmentsPath;
+                    if (statusMap !== null) {
+                        var serializedStatuses = JSON.stringify(statusMap);
+                        if (knownStatuses === null) {
+                            knownStatuses = serializedStatuses;
+                        } else if (knownStatuses !== serializedStatuses) {
+                            knownStatuses = serializedStatuses;
+                            if (onAppointmentsList) {
+                                window.location.reload();
+                                return;
+                            }
+                        }
                     }
 
                     var currentIds = new Set(payload.appointment_ids.map(String));
