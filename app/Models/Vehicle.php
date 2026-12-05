@@ -114,13 +114,9 @@ final class Vehicle
      */
     public function updateForCustomer(int $vehicleId, int $customerId, array $data): bool
     {
-        $statement = $this->pdo->prepare(
-            'UPDATE vehicles
-             SET brand_id = :brand_id, vehicle_model_id = NULL, model = :model, license_plate = :license_plate,
-                 manufacture_year = :manufacture_year, color = :color, current_mileage = :current_mileage
-             WHERE id = :id AND user_id = :user_id'
-        );
-        $statement->execute([
+        $setClauses = 'brand_id = :brand_id, vehicle_model_id = NULL, model = :model, license_plate = :license_plate,
+                 manufacture_year = :manufacture_year, color = :color, current_mileage = :current_mileage';
+        $parameters = [
             'brand_id' => $data['brand_id'],
             'model' => $data['model'],
             'license_plate' => $data['license_plate'],
@@ -129,7 +125,16 @@ final class Vehicle
             'current_mileage' => $data['current_mileage'],
             'id' => $vehicleId,
             'user_id' => $customerId,
-        ]);
+        ];
+        if (array_key_exists('image_path', $data)) {
+            $setClauses .= ', image_path = :image_path';
+            $parameters['image_path'] = $data['image_path'];
+        }
+
+        $statement = $this->pdo->prepare(
+            'UPDATE vehicles SET ' . $setClauses . ' WHERE id = :id AND user_id = :user_id'
+        );
+        $statement->execute($parameters);
 
         return $statement->rowCount() > 0;
     }

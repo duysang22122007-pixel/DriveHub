@@ -16,7 +16,12 @@
         .field-error { margin:5px 0 0; color:#b42318; font-size:.84rem; } .span { grid-column:1/-1; }
         .actions { display:flex; gap:10px; margin-top:23px; } .button { display:inline-flex; align-items:center; justify-content:center; min-height:43px; padding:0 16px; border:0; border-radius:8px; background:#2563eb; color:#fff; text-decoration:none; font:inherit; font-weight:700; cursor:pointer; }
         .button.secondary { background:#e9eff6; color:#123b5d; }
-        @media(max-width:540px){main{width:calc(100% - 32px);margin:24px auto;padding:22px}.form-grid{grid-template-columns:1fr}.span{grid-column:auto}.actions{flex-direction:column}.button{width:100%}}
+        .vehicle-image-control { grid-column:1/-1; }
+        .vehicle-image-control .help { margin:6px 0 0; color:#667788; font-size:.82rem; }
+        .vehicle-image-preview { display:grid; place-items:center; width:100%; max-width:360px; height:190px; margin-top:10px; overflow:hidden; border:1px solid #dce5ee; border-radius:10px; background:#edf3f8; }
+        .vehicle-image-preview img { width:100%; height:100%; object-fit:cover; }
+        .vehicle-image-clear { margin-top:10px; }
+        @media(max-width:540px){main{width:calc(100% - 32px);margin:24px auto;padding:22px}.form-grid{grid-template-columns:1fr}.span,.vehicle-image-control{grid-column:auto}.actions{flex-direction:column}.button{width:100%}}
     </style>
 </head>
 <body>
@@ -27,7 +32,7 @@ require __DIR__ . '/../../partials/customer-header.php';
 <main>
     <h1><?= $editing ? 'Cập nhật thông tin xe' : 'Đăng ký xe mới' ?></h1>
     <p>Thông tin này được lưu trong hồ sơ tài khoản của bạn.</p>
-    <form method="post" action="<?= e(url($editing ? 'vehicles/' . (int) $vehicleId . '/update' : 'vehicles')) ?>">
+    <form method="post" enctype="multipart/form-data" action="<?= e(url($editing ? 'vehicles/' . (int) $vehicleId . '/update' : 'vehicles')) ?>">
         <?= csrf_field() ?>
         <div class="form-grid">
             <div class="span">
@@ -73,6 +78,16 @@ require __DIR__ . '/../../partials/customer-header.php';
                 <label for="current_mileage">Số km hiện tại</label>
                 <input id="current_mileage" name="current_mileage" type="number" min="0" max="4294967295" required value="<?= e($old['current_mileage'] ?? 0) ?>">
                 <?php if (isset($errors['current_mileage'])): ?><p class="field-error"><?= e($errors['current_mileage']) ?></p><?php endif; ?>
+            </div>
+            <div class="span vehicle-image-control">
+                <label for="vehicle-image">Ảnh phương tiện</label>
+                <input id="vehicle-image" type="file" name="image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                <p class="help">Chỉ chấp nhận JPG, JPEG, PNG hoặc WEBP; tối đa 3 MB. Để trống để dùng ảnh mặc định.</p>
+                <?php if (isset($errors['image'])): ?><p class="field-error"><?= e($errors['image']) ?></p><?php endif; ?>
+                <div class="vehicle-image-preview" id="vehicle-image-preview" data-placeholder="<?= e(url('assets/images/vehicle-placeholder.svg')) ?>">
+                    <img id="vehicle-image-preview-img" src="<?= e($currentImage ?? url('assets/images/vehicle-placeholder.svg')) ?>" data-current="<?= e($currentImage ?? url('assets/images/vehicle-placeholder.svg')) ?>" alt="<?= $editing ? 'Ảnh hiện tại của phương tiện' : 'Ảnh phương tiện' ?>">
+                </div>
+                <button class="button secondary vehicle-image-clear" type="button" id="vehicle-image-clear" hidden>Bỏ ảnh đã chọn</button>
             </div>
         </div>
         <div class="actions"><button class="button" type="submit"><?= $editing ? 'Lưu thay đổi' : 'Thêm xe' ?></button><a class="button secondary" href="<?= e(url('vehicles')) ?>">Quay lại</a></div>
@@ -150,5 +165,53 @@ require __DIR__ . '/../../partials/customer-header.php';
     loadModels(brandSelect.value, selectedModelId);
 </script>
 <?php endif; ?>
+<script>
+    (function () {
+        const input = document.getElementById('vehicle-image');
+        const preview = document.getElementById('vehicle-image-preview');
+        const previewImg = document.getElementById('vehicle-image-preview-img');
+        const clearButton = document.getElementById('vehicle-image-clear');
+        if (!input || !preview || !previewImg || !clearButton) {
+            return;
+        }
+        const currentImage = previewImg.getAttribute('data-current') || preview.getAttribute('data-placeholder');
+        const placeholder = preview.getAttribute('data-placeholder');
+        let objectUrl = null;
+
+        function releaseObjectUrl() {
+            if (objectUrl) {
+                URL.revokeObjectURL(objectUrl);
+                objectUrl = null;
+            }
+        }
+
+        input.addEventListener('change', function () {
+            const file = input.files && input.files[0];
+            releaseObjectUrl();
+            if (!file) {
+                previewImg.src = currentImage;
+                clearButton.hidden = true;
+                return;
+            }
+            objectUrl = URL.createObjectURL(file);
+            previewImg.src = objectUrl;
+            clearButton.hidden = false;
+        });
+
+        clearButton.addEventListener('click', function () {
+            releaseObjectUrl();
+            input.value = '';
+            previewImg.src = currentImage;
+            clearButton.hidden = true;
+        });
+
+        previewImg.addEventListener('error', function () {
+            if (previewImg.getAttribute('src') !== placeholder) {
+                releaseObjectUrl();
+                previewImg.src = placeholder;
+            }
+        });
+    }());
+</script>
 </body>
 </html>

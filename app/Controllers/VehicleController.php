@@ -13,7 +13,10 @@ use App\Models\Vehicle;
 use App\Models\VehicleModel;
 use App\Services\VehicleFormValidator;
 use App\Services\VehicleImageStorage;
+use InvalidArgumentException;
 use PDOException;
+use RuntimeException;
+use Throwable;
 
 final class VehicleController extends Controller
 {
@@ -27,9 +30,17 @@ final class VehicleController extends Controller
     public function index(): Response
     {
         $model = new Vehicle(Database::connection($this->databaseConfig));
+        $vehicles = $model->forCustomer($this->customerId());
+        $images = new VehicleImageStorage();
+        foreach ($vehicles as &$vehicle) {
+            $vehicle['image_url'] = $images->publicUrl($vehicle['image_path'] ?? null)
+                ?? $images->publicUrl($vehicle['catalog_image'] ?? null)
+                ?? url('assets/images/vehicle-placeholder.svg');
+        }
+        unset($vehicle);
 
         return $this->view('customer/vehicles/index', [
-            'vehicles' => $model->forCustomer($this->customerId()),
+            'vehicles' => $vehicles,
             'success' => flash('success'),
             'error' => flash('error'),
         ]);
@@ -98,14 +109,32 @@ final class VehicleController extends Controller
 
     public function store(Request $request): Response
     {
-        $data = (new VehicleFormValidator(Database::connection($this->databaseConfig)))->validate($request, true);
+        $pdo = Database::connection($this->databaseConfig);
+        $data = (new VehicleFormValidator($pdo))->validate($request, true);
         if (isset($data['errors'])) {
             return $this->form($data['errors'], $data['old'], 422);
         }
 
+        $images = new VehicleImageStorage();
         try {
-            (new Vehicle(Database::connection($this->databaseConfig)))->create($this->customerId(), $data['vehicle']);
+            $imagePath = $images->store($request);
+        } catch (InvalidArgumentException $exception) {
+            return $this->form(['image' => $exception->getMessage()], $data['old'], 422);
+        } catch (RuntimeException $exception) {
+            error_log('Unable to store customer vehicle image: ' . $exception->getMessage());
+
+            return $this->form(
+                ['image' => 'Không thể lưu ảnh phương tiện. Vui lòng thử lại.'],
+                $data['old'],
+                422
+            );
+        }
+        $data['vehicle']['image_path'] = $imagePath;
+
+        try {
+            (new Vehicle($pdo))->create($this->customerId(), $data['vehicle']);
         } catch (PDOException $exception) {
+            $this->cleanupImage($pdo, $images, $imagePath);
             if ($exception->getCode() === '23000') {
                 return $this->form(
                     ['license_plate' => 'Biển số xe đã được đăng ký trong hệ thống.'],
@@ -113,6 +142,10 @@ final class VehicleController extends Controller
                     422
                 );
             }
+
+            throw $exception;
+        } catch (Throwable $exception) {
+            $this->cleanupImage($pdo, $images, $imagePath);
 
             throw $exception;
         }
@@ -134,15 +167,10 @@ final class VehicleController extends Controller
             return Response::notFound();
         }
 
-        return $this->view('customer/vehicles/form', [
-            'brands' => $model->activeBrands(),
-            'errors' => [],
-            'old' => $vehicle,
-            'editing' => true,
-            'vehicleId' => $vehicleId,
-            'success' => null,
-            'error' => null,
-        ]);
+        $currentImage = (new VehicleImageStorage())->publicUrl($vehicle['image_path'] ?? null)
+            ?? url('assets/images/vehicle-placeholder.svg');
+
+        return $this->form([], $vehicle, 200, true, $vehicleId, $currentImage);
     }
 
     /**
@@ -151,20 +179,40 @@ final class VehicleController extends Controller
     public function update(Request $request, array $parameters): Response
     {
         $vehicleId = $this->vehicleId($parameters);
-        $model = new Vehicle(Database::connection($this->databaseConfig));
+        $pdo = Database::connection($this->databaseConfig);
+        $model = new Vehicle($pdo);
         $existing = $model->findForCustomer($vehicleId, $this->customerId());
         if ($existing === null) {
             return Response::notFound();
         }
 
-        $data = (new VehicleFormValidator(Database::connection($this->databaseConfig)))->validate($request);
+        $data = (new VehicleFormValidator($pdo))->validate($request);
         if (isset($data['errors'])) {
             return $this->form($data['errors'], $data['old'], 422, true, $vehicleId);
         }
 
+        $images = new VehicleImageStorage();
+        try {
+            $newImagePath = $images->store($request);
+        } catch (InvalidArgumentException $exception) {
+            return $this->form(['image' => $exception->getMessage()], $data['old'], 422, true, $vehicleId);
+        } catch (RuntimeException $exception) {
+            error_log('Unable to store customer vehicle image: ' . $exception->getMessage());
+
+            return $this->form(
+                ['image' => 'Không thể lưu ảnh phương tiện. Vui lòng thử lại.'],
+                $data['old'],
+                422,
+                true,
+                $vehicleId
+            );
+        }
+        $data['vehicle']['image_path'] = $newImagePath ?? $existing['image_path'];
+
         try {
             $model->updateForCustomer($vehicleId, $this->customerId(), $data['vehicle']);
         } catch (PDOException $exception) {
+            $this->cleanupImage($pdo, $images, $newImagePath);
             if ($exception->getCode() === '23000') {
                 return $this->form(
                     ['license_plate' => 'Biển số xe đã được đăng ký cho một xe khác.'],
@@ -176,6 +224,18 @@ final class VehicleController extends Controller
             }
 
             throw $exception;
+        } catch (Throwable $exception) {
+            $this->cleanupImage($pdo, $images, $newImagePath);
+
+            throw $exception;
+        }
+
+        if (
+            $newImagePath !== null
+            && $existing['image_path'] !== $newImagePath
+            && !$images->deleteIfUnused($pdo, $existing['image_path'])
+        ) {
+            error_log('Unable to remove replaced customer vehicle image: ' . (string) $existing['image_path']);
         }
 
         flash('success', 'Đã cập nhật thông tin xe.');
@@ -218,17 +278,37 @@ final class VehicleController extends Controller
         array $old = [],
         int $status = 200,
         bool $editing = false,
-        ?int $vehicleId = null
+        ?int $vehicleId = null,
+        ?string $currentImage = null
     ): Response {
+        $pdo = Database::connection($this->databaseConfig);
+        $model = new Vehicle($pdo);
+        $resolvedImage = $currentImage ?? url('assets/images/vehicle-placeholder.svg');
+        if ($editing && $vehicleId !== null && $currentImage === null) {
+            $currentVehicle = $model->findForCustomer($vehicleId, $this->customerId());
+            if ($currentVehicle !== null) {
+                $images = new VehicleImageStorage();
+                $resolvedImage = $images->publicUrl($currentVehicle['image_path'] ?? null) ?? $resolvedImage;
+            }
+        }
+
         return $this->view('customer/vehicles/form', [
-            'brands' => (new Vehicle(Database::connection($this->databaseConfig)))->activeBrands(),
+            'brands' => $model->activeBrands(),
             'errors' => $errors,
             'old' => $old,
             'editing' => $editing,
             'vehicleId' => $vehicleId,
+            'currentImage' => $resolvedImage,
             'success' => null,
             'error' => null,
         ], $status);
+    }
+
+    private function cleanupImage(\PDO $pdo, VehicleImageStorage $images, ?string $path): void
+    {
+        if ($path !== null && !$images->deleteIfUnused($pdo, $path)) {
+            error_log('Unable to remove unreferenced customer vehicle image: ' . $path);
+        }
     }
 
     /**

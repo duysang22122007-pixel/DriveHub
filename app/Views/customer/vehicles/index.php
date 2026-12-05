@@ -18,6 +18,10 @@
         .notice { margin:14px 0; padding:12px 15px; border-radius:9px; background:#ecfdf3; color:#067647; } .notice.error { background:#fff1f0; color:#b42318; }
         .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
         .card, .empty { background:#fff; border:1px solid #e3eaf1; border-radius:14px; padding:22px; box-shadow:0 7px 22px #123b5d07; }
+        .card { padding:0; overflow:hidden; }
+        .card-media { height:160px; background:#edf3f8; border-bottom:1px solid #edf1f5; overflow:hidden; }
+        .card-media img { display:block; width:100%; height:100%; object-fit:cover; }
+        .card-body { padding:22px; }
         .card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
         h2 { margin:0; color:#123b5d; font-size:1.16rem; } .plate { display:inline-block; margin-top:10px; padding:5px 9px; border:1px solid #cad6e2; border-radius:6px; color:#34495e; font-weight:800; letter-spacing:.06em; }
         .facts { display:flex; flex-wrap:wrap; gap:9px 18px; margin:18px 0; color:#667788; font-size:.9rem; }
@@ -48,19 +52,28 @@ require __DIR__ . '/../../partials/customer-header.php';
             <div class="empty"><h2>Bạn chưa đăng ký xe</h2><p>Thêm phương tiện để quản lý hồ sơ và chuẩn bị sử dụng dịch vụ của gara.</p><a class="button" href="<?= e(url('vehicles/create')) ?>">Đăng ký xe đầu tiên</a></div>
         <?php else: ?>
             <?php foreach ($vehicles as $vehicle): ?>
+                <?php
+                $vehicleImage = is_string($vehicle['image_url'] ?? null) && $vehicle['image_url'] !== ''
+                    ? $vehicle['image_url']
+                    : url('assets/images/vehicle-placeholder.svg');
+                $vehicleName = trim((string) ($vehicle['brand_name'] ?? '') . ' ' . (string) ($vehicle['model'] ?? ''));
+                ?>
                 <article class="card">
-                    <div class="card-head"><div><h2><?= e($vehicle['brand_name']) ?> <?= e($vehicle['model']) ?></h2><span class="plate"><?= e($vehicle['license_plate']) ?></span></div></div>
-                    <div class="facts">
-                        <span>Năm: <?= e($vehicle['manufacture_year'] ?: 'Chưa cập nhật') ?></span>
-                        <span>Màu: <?= e($vehicle['color'] ?: 'Chưa cập nhật') ?></span>
-                        <span>Odo: <?= e(number_format((int) $vehicle['current_mileage'], 0, ',', '.')) ?> km</span>
-                    </div>
-                    <div class="actions">
-                        <a class="button secondary" href="<?= e(url('vehicles/' . (int) $vehicle['id'] . '/history')) ?>">Lịch sử bảo dưỡng</a>
-                        <a class="button secondary" href="<?= e(url('vehicles/' . (int) $vehicle['id'] . '/edit')) ?>">Cập nhật</a>
-                        <form method="post" action="<?= e(url('vehicles/' . (int) $vehicle['id'] . '/delete')) ?>" onsubmit="return confirm('Xóa xe này khỏi tài khoản? Xe đã có lịch hẹn sẽ không thể xóa.');">
-                            <?= csrf_field() ?><button class="button danger" type="submit">Xóa xe</button>
-                        </form>
+                    <div class="card-media"><img src="<?= e($vehicleImage) ?>" alt="<?= e('Ảnh xe ' . ($vehicleName !== '' ? $vehicleName : 'của bạn')) ?>" loading="lazy"></div>
+                    <div class="card-body">
+                        <div class="card-head"><div><h2><?= e($vehicle['brand_name']) ?> <?= e($vehicle['model']) ?></h2><span class="plate"><?= e($vehicle['license_plate']) ?></span></div></div>
+                        <div class="facts">
+                            <span>Năm: <?= e($vehicle['manufacture_year'] ?: 'Chưa cập nhật') ?></span>
+                            <span>Màu: <?= e($vehicle['color'] ?: 'Chưa cập nhật') ?></span>
+                            <span>Odo: <?= e(number_format((int) $vehicle['current_mileage'], 0, ',', '.')) ?> km</span>
+                        </div>
+                        <div class="actions">
+                            <a class="button secondary" href="<?= e(url('vehicles/' . (int) $vehicle['id'] . '/history')) ?>">Lịch sử bảo dưỡng</a>
+                            <a class="button secondary" href="<?= e(url('vehicles/' . (int) $vehicle['id'] . '/edit')) ?>">Cập nhật</a>
+                            <form method="post" action="<?= e(url('vehicles/' . (int) $vehicle['id'] . '/delete')) ?>" onsubmit="return confirm('Xóa xe này khỏi tài khoản? Xe đã có lịch hẹn sẽ không thể xóa.');">
+                                <?= csrf_field() ?><button class="button danger" type="submit">Xóa xe</button>
+                            </form>
+                        </div>
                     </div>
                 </article>
             <?php endforeach; ?>
