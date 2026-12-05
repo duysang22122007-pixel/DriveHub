@@ -10,7 +10,11 @@ use App\Core\Environment;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Validator;
+use App\Models\CustomerGarageDashboard;
+use App\Models\Invoice;
+use App\Models\MaintenanceTicket;
 use App\Models\User;
+use App\Models\Vehicle;
 use PDOException;
 use RuntimeException;
 
@@ -26,14 +30,17 @@ final class ProfileController extends Controller
     public function showProfile(Request $request): Response
     {
         $userId = (int) ($_SESSION['user_id'] ?? 0);
-        $users  = new User(Database::connection($this->databaseConfig));
-        $user   = $users->findById($userId);
+        $role = $_SESSION['user_role'] ?? '';
+
+        if ($role === 'customer') {
+            return $this->customerProfilePage($request, [], [], 200, true);
+        }
 
         return $this->view('profile/show', [
-            'user'    => $user,
-            'errors'  => [],
+            'user' => (new User(Database::connection($this->databaseConfig)))->findById($userId),
+            'errors' => [],
             'success' => flash('success'),
-            'error'   => flash('error'),
+            'error' => flash('error'),
         ]);
     }
 
@@ -57,27 +64,26 @@ final class ProfileController extends Controller
         }
 
         if ($errors !== []) {
-            $users = new User(Database::connection($this->databaseConfig));
-            return $this->view('profile/show', [
-                'user'    => ['full_name' => $fullName, 'email' => $email, 'phone' => $phone],
-                'errors'  => $errors,
-                'success' => null,
-                'error'   => null,
-            ], 422);
+            return $this->profileErrorPage(
+                $request,
+                ['full_name' => $fullName, 'email' => $email, 'phone' => $phone],
+                $errors
+            );
         }
 
         try {
             $users = new User(Database::connection($this->databaseConfig));
             $users->updateProfile($userId, $fullName, $email, $phone);
         } catch (PDOException $exception) {
-            if ($exception->getCode() === '23000') {
-                $users = new User(Database::connection($this->databaseConfig));
-                return $this->view('profile/show', [
-                    'user'    => ['full_name' => $fullName, 'email' => $email, 'phone' => $phone],
-                    'errors'  => ['email' => 'Email đã được sử dụng bởi tài khoản khác.'],
-                    'success' => null,
-                    'error'   => null,
-                ], 422);
+            if (
+                ($exception->errorInfo[0] ?? null) === '23000'
+                && (int) ($exception->errorInfo[1] ?? 0) === 1062
+            ) {
+                return $this->profileErrorPage(
+                    $request,
+                    ['full_name' => $fullName, 'email' => $email, 'phone' => $phone],
+                    ['email' => 'Email đã được sử dụng bởi tài khoản khác.']
+                );
             }
 
             throw $exception;
@@ -86,11 +92,20 @@ final class ProfileController extends Controller
         $_SESSION['user_name'] = $fullName;
         flash('success', 'Thông tin cá nhân đã được cập nhật.');
 
-        return Response::redirect(url('profile'));
+        $selectedVehicleId = filter_var($input['active_vehicle_id'] ?? null, FILTER_VALIDATE_INT);
+        $returnUrl = $selectedVehicleId !== false && $selectedVehicleId > 0
+            ? 'profile?vehicle_id=' . (int) $selectedVehicleId
+            : 'profile';
+
+        return Response::redirect(url($returnUrl));
     }
 
     public function showChangePassword(Request $request): Response
     {
+        if (($_SESSION['user_role'] ?? '') === 'customer') {
+            return Response::redirect(url('profile#change-password'));
+        }
+
         return $this->view('profile/change-password', [
             'errors'  => [],
             'success' => flash('success'),
@@ -118,6 +133,12 @@ final class ProfileController extends Controller
         }
 
         if ($errors !== []) {
+            if (($_SESSION['user_role'] ?? '') === 'customer') {
+                return $this->customerProfilePage($request, [], [
+                    'passwordErrors' => $errors,
+                ], 422);
+            }
+
             return $this->view('profile/change-password', [
                 'errors'  => $errors,
                 'success' => null,
@@ -129,6 +150,12 @@ final class ProfileController extends Controller
         $existingHash = $users->getPasswordHash($userId);
 
         if ($existingHash === null || !is_string($currentPass) || !password_verify($currentPass, $existingHash)) {
+            if (($_SESSION['user_role'] ?? '') === 'customer') {
+                return $this->customerProfilePage($request, [], [
+                    'passwordErrors' => ['current_password' => 'Mật khẩu hiện tại không chính xác.'],
+                ], 422);
+            }
+
             return $this->view('profile/change-password', [
                 'errors'  => ['current_password' => 'Mật khẩu hiện tại không chính xác.'],
                 'success' => null,
@@ -138,6 +165,15 @@ final class ProfileController extends Controller
 
         $users->updatePassword($userId, password_hash((string) $newPass, PASSWORD_DEFAULT));
         flash('success', 'Mật khẩu đã được thay đổi thành công.');
+
+        if (($_SESSION['user_role'] ?? '') === 'customer') {
+            $selectedVehicleId = filter_var($input['active_vehicle_id'] ?? null, FILTER_VALIDATE_INT);
+            $returnUrl = $selectedVehicleId !== false && $selectedVehicleId > 0
+                ? 'profile?vehicle_id=' . (int) $selectedVehicleId . '#change-password'
+                : 'profile#change-password';
+
+            return Response::redirect(url($returnUrl));
+        }
 
         return Response::redirect(url('profile/change-password'));
     }
@@ -260,5 +296,92 @@ final class ProfileController extends Controller
         flash('success', 'Mật khẩu đã được đặt lại. Vui lòng đăng nhập.');
 
         return Response::redirect(url('login'));
+    }
+
+    /**
+     * @param array<string, mixed> $userOverride
+     * @param array<string, string> $profileErrors
+     */
+    private function profileErrorPage(
+        Request $request,
+        array $userOverride,
+        array $profileErrors
+    ): Response {
+        if (($_SESSION['user_role'] ?? '') === 'customer') {
+            return $this->customerProfilePage($request, $userOverride, [
+                'profileErrors' => $profileErrors,
+            ], 422);
+        }
+
+        return $this->view('profile/show', [
+            'user' => $userOverride,
+            'errors' => $profileErrors,
+            'success' => null,
+            'error' => null,
+        ], 422);
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     */
+    private function customerProfilePage(
+        Request $request,
+        array $overrides = [],
+        array $viewOverrides = [],
+        int $status = 200,
+        bool $markSelectedRead = false
+    ): Response {
+        $pdo = Database::connection($this->databaseConfig);
+        $customerId = (int) ($_SESSION['user_id'] ?? 0);
+        $selectedVehicleInput = $overrides['selectedVehicleId']
+            ?? $request->input('vehicle_id', $request->input('active_vehicle_id'));
+        $selectedVehicleId = filter_var($selectedVehicleInput, FILTER_VALIDATE_INT);
+        $selectedVehicleId = $selectedVehicleId !== false && $selectedVehicleId > 0
+            ? (int) $selectedVehicleId
+            : null;
+        $data = (new CustomerGarageDashboard($pdo))->forCustomer(
+            $customerId,
+            $selectedVehicleId,
+            $markSelectedRead
+        );
+        $formMode = $request->input('add_vehicle') === '1' ? 'create' : '';
+        $editVehicleInput = filter_var($request->input('edit_vehicle'), FILTER_VALIDATE_INT);
+        $vehicleFormId = $editVehicleInput !== false && $editVehicleInput > 0
+            ? (int) $editVehicleInput
+            : null;
+        $vehicleFormOld = [];
+        if ($vehicleFormId !== null) {
+            foreach ($data['vehicles'] as $vehicle) {
+                if ((int) $vehicle['id'] === $vehicleFormId) {
+                    $formMode = 'edit';
+                    $vehicleFormOld = $vehicle;
+                    break;
+                }
+            }
+            if ($vehicleFormOld === []) {
+                $vehicleFormId = null;
+            }
+        }
+
+        $viewData = array_merge($data, [
+            'brands' => (new Vehicle($pdo))->activeBrands(),
+            'ticketStatuses' => MaintenanceTicket::STATUS_LABELS,
+            'invoiceStatuses' => Invoice::STATUS_LABELS,
+            'vehicleFormMode' => $formMode,
+            'vehicleFormId' => $vehicleFormId,
+            'vehicleFormOld' => $vehicleFormOld,
+            'vehicleFormErrors' => [],
+            'profileErrors' => [],
+            'passwordErrors' => [],
+            'success' => flash('success'),
+            'error' => flash('error'),
+        ], $viewOverrides);
+        if (isset($overrides['user']) && is_array($overrides['user'])) {
+            $viewData['user'] = $overrides['user'];
+        } elseif (array_key_exists('full_name', $overrides)) {
+            $viewData['user'] = array_merge($data['user'], $overrides);
+        }
+
+        return $this->view('profile/customer-dashboard', $viewData, $status);
     }
 }

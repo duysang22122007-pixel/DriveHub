@@ -117,6 +117,7 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $router->post('/vehicles', [$vehicleController, 'store'], [$authenticated, $customer, $verifyCsrf]);
     $router->get('/vehicles/{id}/history', [$vehicleController, 'history'], [$authenticated, $customer]);
     $router->get('/vehicles/{id}/edit', [$vehicleController, 'edit'], [$authenticated, $customer]);
+    $router->post('/vehicles/{id}/messages', [$vehicleController, 'sendMessage'], [$authenticated, $customer, $verifyCsrf]);
     $router->post('/vehicles/{id}/update', [$vehicleController, 'update'], [$authenticated, $customer, $verifyCsrf]);
     $router->post('/vehicles/{id}/delete', [$vehicleController, 'delete'], [$authenticated, $customer, $verifyCsrf]);
 
@@ -135,6 +136,7 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $router->get('/admin/vehicles/{customerId}/{vehicleId}/edit', [$adminVehicleController, 'edit'], [$authenticated, $admin]);
     $router->post('/admin/vehicles/{customerId}/{vehicleId}/update', [$adminVehicleController, 'update'], [$authenticated, $admin, $verifyCsrf]);
     $router->post('/admin/vehicles/{customerId}/{vehicleId}/delete', [$adminVehicleController, 'delete'], [$authenticated, $admin, $verifyCsrf]);
+    $router->post('/admin/vehicles/{customerId}/{vehicleId}/messages', [$adminVehicleController, 'sendMessage'], [$authenticated, $admin, $verifyCsrf]);
     $router->get('/admin/vehicles/{customerId}/{vehicleId}', [$adminVehicleController, 'show'], [$authenticated, $admin]);
     $router->get('/admin/brands', [$adminController, 'brands'], [$authenticated, $admin]);
     $router->post('/admin/brands', [$adminController, 'storeBrand'], [$authenticated, $admin, $verifyCsrf]);

@@ -55,11 +55,13 @@ $old = is_array($old ?? null) ? $old : [];
         .contact-copy h2 { margin: 12px 0; }
         .contact-copy > p { color: var(--muted); line-height: 1.8; max-width: 550px; }
         .contact-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 28px; }
-        .contact-item { display: flex; align-items: flex-start; gap: 13px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; transition: .25s ease; }
+        .contact-item { display: flex; align-items: center; gap: 13px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 5px 16px #123b5d08; transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
         .contact-item:hover { transform: translateY(-4px); border-color: #bfdbfe; box-shadow: 0 10px 25px #123b5d12; }
-        .contact-symbol { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 12px; background: var(--blue-light); color: var(--blue); font-size: 20px; font-weight: 800; }
+        .contact-symbol { width: 46px; height: 46px; flex: 0 0 46px; display: grid; place-items: center; border: 1px solid #dbeafe; border-radius: 14px; background: linear-gradient(145deg, #eff6ff, #e5edff); color: var(--blue); }
+        .contact-symbol svg { display: block; width: 21px; height: 21px; }
+        .contact-item > div { min-width: 0; }
         .contact-item strong { display: block; color: var(--navy); font-size: .92rem; }
-        .contact-item span { display: block; margin-top: 5px; color: var(--muted); font-size: .85rem; line-height: 1.6; overflow-wrap: anywhere; }
+        .contact-item > div > span { display: block; margin-top: 4px; color: var(--muted); font-size: .85rem; line-height: 1.6; overflow-wrap: anywhere; }
         .contact-form { padding: 38px; border-radius: 20px; background: linear-gradient(135deg, var(--navy), #1a527a); box-shadow: 0 15px 35px #123b5d20; color: #fff; }
         .contact-form h3 { margin: 0 0 14px; color: #fff; font-size: 1.4rem; line-height: 1.4; }
         .contact-form p { margin: 0 0 24px; color: #d4e4f0; line-height: 1.75; }
@@ -105,28 +107,36 @@ require __DIR__ . '/partials/customer-header.php';
 
                 <div class="contact-list">
                     <div class="contact-item">
-                        <span class="contact-symbol">☎</span>
+                        <span class="contact-symbol" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none"><path d="M5 4h3l2 5-2 1.5a15 15 0 0 0 5.5 5.5L15 14l5 2v3c0 1.1-.9 2-2 2C9.7 21 3 14.3 3 6c0-1.1.9-2 2-2Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </span>
                         <div>
                             <strong>Điện thoại</strong>
-                            <span><?= e($garage['phone'] ?? '') !== '' ? $garage['phone'] : 'Chưa cập nhật thông tin' ?></span>
+                            <span><?= e(($garage['phone'] ?? '') !== '' ? $garage['phone'] : 'Chưa cập nhật số điện thoại') ?></span>
                         </div>
                     </div>
                     <div class="contact-item">
-                        <span class="contact-symbol">⌖</span>
+                        <span class="contact-symbol" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="1.8"/></svg>
+                        </span>
                         <div>
                             <strong>Địa chỉ gara</strong>
-                            <span><?= e($garage['address'] ?? '') !== '' ? $garage['address'] : 'Chưa cập nhật thông tin' ?></span>
+                            <span><?= e(($garage['address'] ?? '') !== '' ? $garage['address'] : 'Địa chỉ đang được cập nhật') ?></span>
                         </div>
                     </div>
                     <div class="contact-item">
-                        <span class="contact-symbol">◷</span>
+                        <span class="contact-symbol" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </span>
                         <div>
                             <strong>Giờ hoạt động</strong>
-                            <span><?= e($garage['hours'] ?? '') !== '' ? $garage['hours'] : 'Vui lòng liên hệ gara' ?></span>
+                            <span><?= e(($garage['hours'] ?? '') !== '' ? $garage['hours'] : 'Vui lòng liên hệ gara để biết giờ hoạt động') ?></span>
                         </div>
                     </div>
                     <div class="contact-item">
-                        <span class="contact-symbol">✉</span>
+                        <span class="contact-symbol" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="m3 7 9 6 9-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </span>
                         <div>
                             <strong>Email hỗ trợ</strong>
                             <span>support@autocarehub.vn</span>

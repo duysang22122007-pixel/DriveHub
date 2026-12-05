@@ -8,9 +8,11 @@ use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Validator;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\MaintenanceTicket;
+use App\Models\VehicleMessage;
 use App\Models\Vehicle;
 use App\Services\VehicleFormValidator;
 use App\Services\VehicleImageStorage;
@@ -69,9 +71,14 @@ final class AdminVehicleController extends Controller
             return Response::notFound();
         }
 
+        $adminId = (int) ($_SESSION['user_id'] ?? 0);
+        $messages = new VehicleMessage($pdo);
+        $messages->markReadForAdminVehicle($vehicleId, $customerId, $adminId);
+
         return $this->view('admin/vehicles/show', [
             'customer' => $customer,
             'vehicle' => $vehicle,
+            'messages' => $messages->forAdminVehicle($vehicleId, $customerId, $adminId),
             'maintenanceHistory' => (new MaintenanceTicket($pdo))->historyByVehicleForAdmin($vehicleId),
             'ticketStatuses' => MaintenanceTicket::STATUS_LABELS,
             'itemStatuses' => MaintenanceTicket::ITEM_STATUS_LABELS,
@@ -79,6 +86,40 @@ final class AdminVehicleController extends Controller
             'success' => flash('success'),
             'error' => flash('error'),
         ]);
+    }
+
+    /**
+     * @param array<string, string> $parameters
+     */
+    public function sendMessage(Request $request, array $parameters): Response
+    {
+        $customerId = $this->positiveId($parameters['customerId'] ?? null);
+        $vehicleId = $this->positiveId($parameters['vehicleId'] ?? null);
+        if ($customerId === null || $vehicleId === null) {
+            return Response::notFound();
+        }
+
+        $pdo = Database::connection($this->databaseConfig);
+        if ((new Vehicle($pdo))->findForAdmin($vehicleId, $customerId) === null) {
+            return Response::notFound();
+        }
+
+        $messageInput = $request->input('message');
+        $message = is_string($messageInput) ? trim($messageInput) : '';
+        if (!Validator::stringLength($message, 1, 4000)) {
+            flash('error', 'Tin nhắn phải có từ 1 đến 4.000 ký tự.');
+
+            return Response::redirect(url('admin/vehicles/' . $customerId . '/' . $vehicleId));
+        }
+
+        $adminId = (int) ($_SESSION['user_id'] ?? 0);
+        if (!(new VehicleMessage($pdo))->sendFromAdmin($vehicleId, $customerId, $adminId, $message)) {
+            return Response::notFound();
+        }
+
+        flash('success', 'Đã gửi phản hồi cho khách hàng.');
+
+        return Response::redirect(url('admin/vehicles/' . $customerId . '/' . $vehicleId));
     }
 
     /**
