@@ -6,6 +6,7 @@ $activeCustomerNav = is_string($activeCustomerNav ?? null) ? $activeCustomerNav 
 $customerHeaderRole = $_SESSION['user_role'] ?? null;
 $customerHeaderName = is_string($_SESSION['user_name'] ?? null) ? trim($_SESSION['user_name']) : '';
 $customerHeaderOnHome = ($customerHeaderOnHome ?? false) === true;
+$customerHeaderBookingStepTwo = ($customerHeaderBookingStepTwo ?? false) === true;
 $customerHeaderHomeUrl = $customerHeaderRole === 'admin'
     ? url('admin')
     : ($customerHeaderRole === 'customer' ? url('customer') : url('services'));
@@ -22,9 +23,9 @@ $customerSectionHref = static function (string $section) use (
         ? $customerHeaderHomeUrl . '#' . $section
         : url('services');
 };
-$customerServicesHref = $activeCustomerNav === 'services'
-    ? url('services')
-    : $customerSectionHref('services');
+$customerServicesHref = $customerHeaderBookingStepTwo
+    ? url('appointments/create?step=2')
+    : ($activeCustomerNav === 'services' ? url('services') : $customerSectionHref('services'));
 $customerAppointmentsHref = $customerHeaderRole === 'admin'
     ? url('admin/appointments')
     : ($customerHeaderRole === 'customer' ? url('appointments') : url('login'));

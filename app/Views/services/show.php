@@ -24,7 +24,7 @@ $formatDuration = static function (array $item): string {
     return $duration > 0 ? 'Khoảng ' . $duration . ' phút' : 'Liên hệ để biết thời gian';
 };
 $bookingUrl = $userRole === 'customer'
-    ? url('appointments/create?service_id=' . (int) $service['id'])
+    ? url('appointments/create?step=2&new=1')
     : ($userRole === 'admin' ? url('admin') : url('login'));
 $bookingLabel = $userRole === 'customer' ? 'Đặt lịch dịch vụ này' : ($userRole === 'admin' ? 'Mở quản trị' : 'Đăng nhập để đặt lịch');
 $iconForCategory = static function (string $name): string {

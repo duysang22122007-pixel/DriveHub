@@ -7,7 +7,7 @@ $accountAction = $userRole === 'admin'
     ? url('admin')
     : ($isCustomer ? url('profile') : url('login'));
 $accountLabel = $userRole === null ? 'Đăng nhập' : ($userRole === 'admin' ? 'Quản trị' : 'Tài khoản');
-$bookingAction = $isCustomer ? url('appointments/create') : ($userRole === 'admin' ? url('admin') : url('login'));
+$bookingAction = $isCustomer ? url('appointments/create?new=1') : ($userRole === 'admin' ? url('admin') : url('login'));
 $bookingLabel = $isCustomer ? 'Đặt lịch sửa chữa' : ($userRole === 'admin' ? 'Mở quản trị' : 'Đăng nhập để đặt lịch');
 
 ?>
@@ -342,7 +342,7 @@ require __DIR__ . '/partials/customer-header.php';
                         <?php
                         $serviceImage = service_image_url($service['image'] ?? null);
                         $serviceBookingUrl = $isCustomer
-                            ? url('appointments/create?service_id=' . (int) $service['id'])
+                            ? url('appointments/create?step=2&new=1')
                             : ($userRole === 'admin' ? url('admin') : url('login'));
                         $servicePrice = (float) ($service['price'] ?? 0);
                         $serviceDuration = (int) ($service['duration'] ?? 0);

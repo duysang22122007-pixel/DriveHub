@@ -38,14 +38,11 @@ final class AppointmentController extends Controller
 
     public function create(Request $request): Response
     {
-        $serviceId = filter_var($request->input('service_id'), FILTER_VALIDATE_INT);
-        $old = [];
+        $requestedStep = filter_var($request->input('step'), FILTER_VALIDATE_INT);
+        $requestedStep = $requestedStep === 2 ? 2 : null;
+        $freshBooking = $request->input('new') === '1';
 
-        if ($serviceId !== false && $serviceId > 0) {
-            $old['service_ids'] = [$serviceId];
-        }
-
-        return $this->form([], $old);
+        return $this->form([], [], 200, $requestedStep, $freshBooking);
     }
 
     public function availability(Request $request): Response
@@ -426,7 +423,13 @@ final class AppointmentController extends Controller
      * @param array<string, string> $errors
      * @param array<string, mixed> $old
      */
-    private function form(array $errors = [], array $old = [], int $status = 200): Response
+    private function form(
+        array $errors = [],
+        array $old = [],
+        int $status = 200,
+        ?int $requestedStep = null,
+        bool $freshBooking = false
+    ): Response
     {
         $pdo = Database::connection($this->databaseConfig);
         $customerId = (int) $_SESSION['user_id'];
@@ -456,6 +459,9 @@ final class AppointmentController extends Controller
                 break;
             }
         }
+        if ($requestedStep !== null) {
+            $activeStep = $requestedStep;
+        }
 
         $now = new DateTimeImmutable('now', new DateTimeZone(self::BOOKING_TIMEZONE));
 
@@ -467,6 +473,8 @@ final class AppointmentController extends Controller
             'errors' => $errors,
             'old' => $old,
             'activeStep' => $activeStep,
+            'requestedStep' => $requestedStep,
+            'freshBooking' => $freshBooking,
             'today' => $now->format('Y-m-d'),
             'success' => null,
         ], $status);
