@@ -19,6 +19,7 @@ $selectedVehicle = is_string($old['vehicle_id'] ?? null) ? $old['vehicle_id'] : 
 <body>
 <?php
 $activeCustomerNav = 'appointments';
+$customerHeaderBookingStepTwo = true;
 require __DIR__ . '/../../partials/customer-header.php';
 ?>
 <main>
@@ -50,6 +51,7 @@ require __DIR__ . '/../../partials/customer-header.php';
 
                 <fieldset class="wizard-step" data-step="1">
                     <legend>1. Chọn phương tiện</legend>
+                    <div class="form-actions form-actions-top"><button class="button" type="button" data-next>Tiếp tục</button></div>
                     <p class="panel-intro">Danh sách chỉ gồm phương tiện thuộc tài khoản của bạn.</p>
                     <?php if (isset($errors['vehicle_id'])): ?><p class="field-error" role="alert"><?= e($errors['vehicle_id']) ?></p><?php endif; ?>
                     <?php if ($vehicles === []): ?>
@@ -74,6 +76,7 @@ require __DIR__ . '/../../partials/customer-header.php';
 
                 <fieldset class="wizard-step" data-step="2">
                     <legend>2. Chọn dịch vụ</legend>
+                    <div class="form-actions form-actions-top"><button class="button" type="button" data-next>Tiếp tục</button></div>
                     <p class="panel-intro">Giá hiển thị là mức khởi điểm tại Hà Nội cho xe phổ thông; tổng tiền tạm tính, chưa gồm phần phát sinh do dòng xe, phụ tùng hoặc tình trạng thực tế. Gara xác nhận báo giá cuối cùng sau khi tiếp nhận xe.</p>
                     <?php if (isset($errors['service_ids'])): ?><p class="field-error" role="alert"><?= e($errors['service_ids']) ?></p><?php endif; ?>
                     <div class="service-grid">
@@ -129,6 +132,7 @@ require __DIR__ . '/../../partials/customer-header.php';
 
                 <fieldset class="wizard-step" data-step="3">
                     <legend>3. Chọn ngày</legend>
+                    <div class="form-actions form-actions-top"><button class="button" type="button" data-next>Tiếp tục</button></div>
                     <p class="panel-intro">Chọn ngày để kiểm tra gara có hoạt động và còn sức chứa hay không.</p>
                     <div class="field-grid">
                         <div class="field">
@@ -143,6 +147,7 @@ require __DIR__ . '/../../partials/customer-header.php';
 
                 <fieldset class="wizard-step" data-step="4">
                     <legend>4. Chọn khung giờ</legend>
+                    <div class="form-actions form-actions-top"><button class="button" type="button" data-next>Tiếp tục</button></div>
                     <p class="panel-intro">Chỉ các khung giờ còn chỗ mới có thể chọn. Khung đã đủ số lịch sẽ bị khóa.</p>
                     <div class="field">
                         <label for="appointment-time">Khung giờ</label>
@@ -157,6 +162,7 @@ require __DIR__ . '/../../partials/customer-header.php';
 
                 <fieldset class="wizard-step" data-step="5">
                     <legend>5. Nhập ghi chú</legend>
+                    <div class="form-actions form-actions-top"><button class="button" type="button" data-next>Tiếp tục</button></div>
                     <p class="panel-intro">Ghi rõ dấu hiệu xe, nhu cầu hoặc lưu ý khi gara tiếp nhận. Thông tin liên hệ lấy từ tài khoản của bạn.</p>
                     <div class="contact-card">
                         <div><span>Khách hàng</span><strong><?= e($customer['full_name']) ?></strong></div>
@@ -212,6 +218,7 @@ require __DIR__ . '/../../partials/customer-header.php';
 <script>
 (() => {
     const form = document.getElementById('booking-form');
+    <?php if ($freshBooking): ?>window.DriveHubFormDrafts.clear(form);<?php endif; ?>
     const steps = Array.from(form.querySelectorAll('.wizard-step'));
     const progress = Array.from(document.querySelectorAll('[data-progress-step]'));
     const dateInput = document.getElementById('appointment-date');
@@ -224,7 +231,8 @@ require __DIR__ . '/../../partials/customer-header.php';
         'appointment_time',
         <?= json_encode($old['appointment_time'] ?? '', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?>
     );
-    const initialStep = Number(window.DriveHubFormDrafts.meta(form, 'step', <?= (int) $activeStep ?>));
+    const requestedStep = <?= $requestedStep !== null ? (int) $requestedStep : 'null' ?>;
+    const initialStep = Number(requestedStep || window.DriveHubFormDrafts.meta(form, 'step', <?= (int) $activeStep ?>));
     let activeStep = initialStep;
     let submitting = false;
     let availabilityRequest = 0;
@@ -288,6 +296,10 @@ require __DIR__ . '/../../partials/customer-header.php';
             }
         }
         if (number === 2) {
+            if (!form.querySelector('input[name="vehicle_id"]:checked')) {
+                clientError(1, null, 'Vui lòng chọn xe trước khi tiếp tục đến bước dịch vụ.');
+                return false;
+            }
             const hasCatalogService = Boolean(form.querySelector('input[name="service_ids[]"]:checked'));
             const hasOtherService = Boolean(otherServiceCheckbox && otherServiceCheckbox.checked);
             if (!hasCatalogService && !hasOtherService) {
@@ -450,7 +462,7 @@ require __DIR__ . '/../../partials/customer-header.php';
     });
     form.addEventListener('input', updateSummary);
     form.addEventListener('drivehub:form-draft-restored', (event) => {
-        const restoredStep = Number(event.detail.meta.step || initialStep);
+        const restoredStep = requestedStep || Number(event.detail.meta.step || initialStep);
         form.querySelectorAll('.choice-card, .vehicle-choice, .service-card').forEach((label) => {
             const control = label.querySelector('input');
             label.classList.toggle('is-selected', Boolean(control && control.checked));
