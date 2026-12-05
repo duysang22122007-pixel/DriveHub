@@ -56,6 +56,7 @@ Implemented against the existing database schema:
 - An explicit empty state when the database has no active services; no sample services or garage contact details are substituted.
 - Garage phone/address/hours can be configured with `GARAGE_PHONE`, `GARAGE_ADDRESS`, and `GARAGE_HOURS` in `.env`.
 - Customers can list, add, update, and remove their own vehicles. Removal is blocked when the vehicle has any appointment/history reference.
+- The customer page `/profile` combines profile/password management with owned vehicles. Selecting a vehicle shows its actual maintenance-ticket history and an owner-scoped mailbox with Admin; Admins can reply from `/admin/vehicles/{customerId}/{vehicleId}`. Reuse existing maintenance histories and notifications for progress; back up `autocare_hub` and apply `database/migrations/20261205_vehicle_messages.sql` once to add only the vehicle-message table. Do not apply its rollback if saved messages must be retained.
 - Admins can manage vehicle brands and model catalog entries, view customers and registered vehicles, and lock/unlock customer accounts.
 - Customer vehicle reads and writes are scoped to the signed-in account; customer/admin pages require their respective roles and POST forms require CSRF.
 - Admins can maintain vehicle brands and model catalog entries. New vehicle registrations load only active, verified models; models created by an Admin are verified at creation, while imported NHTSA models wait for review. Vehicle-model records are protected from deletion once referenced by a customer vehicle.
@@ -73,7 +74,7 @@ Customers can request cancellation from an eligible appointment detail page. The
 
 The customer-facing site, account pages, and authentication pages share the responsive header in `app/Views/partials/customer-header.php`; its account actions are selected from the signed-in role and name.
 
-Repair-ticket and payment workflows, customer reviews, and a completed-operations history are still not implemented by this application. Admins can see the status of an existing linked repair ticket from appointment details, but this feature does not create or manage repair tickets.
+Repair-ticket and payment updates are available through the existing Admin ticket workflows. Customer progress on `/profile` is read from the current maintenance-ticket status and recorded history; the customer view does not invent future stages.
 
 ## Laragon setup
 
@@ -90,6 +91,7 @@ Repair-ticket and payment workflows, customer reviews, and a completed-operation
 11. Configure the web server document root to `DriveHub/public`. Alternatively, visit `http://localhost/DriveHub/public/` when using Laragon's default document root.
 12. Ensure PHP can write to `storage/logs` and `public/assets/images/vehicle-catalog`.
 13. In phpMyAdmin, select/import `database/phpmyadmin_setup.sql` after backing up `autocare_hub`. It safely creates the FAQ and contact-message tables if missing and inserts the initial FAQs only once. Do not import `database/schema.sql` into the existing database.
+14. Back up `autocare_hub` and apply `database/migrations/20261205_vehicle_messages.sql` to enable the vehicle-specific customer/Admin mailbox. Existing vehicles, repair tickets, notifications, and appointment data are retained.
 
 The root `index.php` and root `.htaccess` support Laragon's folder-based local URL, including mapping `/assets/...` requests to `public/assets/`. For deployment, use `public/` as the document root; the root rules also deny direct requests to application source and configuration paths.
 

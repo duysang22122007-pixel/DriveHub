@@ -8,8 +8,12 @@ use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Validator;
+use App\Models\CustomerGarageDashboard;
+use App\Models\Invoice;
 use App\Models\MaintenanceTicket;
 use App\Models\Vehicle;
+use App\Models\VehicleMessage;
 use App\Models\VehicleModel;
 use App\Services\VehicleFormValidator;
 use App\Services\VehicleImageStorage;
@@ -26,13 +30,7 @@ final class VehicleController extends Controller
 
     public function index(): Response
     {
-        $model = new Vehicle(Database::connection($this->databaseConfig));
-
-        return $this->view('customer/vehicles/index', [
-            'vehicles' => $model->forCustomer($this->customerId()),
-            'success' => flash('success'),
-            'error' => flash('error'),
-        ]);
+        return Response::redirect(url('profile'));
     }
 
     /**
@@ -48,19 +46,12 @@ final class VehicleController extends Controller
             return Response::notFound();
         }
 
-        $history = (new MaintenanceTicket($pdo))->historyByVehicleForCustomer($vehicleId, $customerId);
-
-        return $this->view('customer/vehicles/history', [
-            'vehicle' => $vehicle,
-            'history' => $history,
-            'ticketStatuses' => MaintenanceTicket::STATUS_LABELS,
-            'itemStatuses' => MaintenanceTicket::ITEM_STATUS_LABELS,
-        ]);
+        return Response::redirect(url('profile?vehicle_id=' . (int) $vehicle['id'] . '#vehicle-progress'));
     }
 
     public function create(): Response
     {
-        return $this->form();
+        return Response::redirect(url('profile?add_vehicle=1#vehicle-form'));
     }
 
     public function models(Request $request): Response
@@ -100,14 +91,17 @@ final class VehicleController extends Controller
     {
         $data = (new VehicleFormValidator(Database::connection($this->databaseConfig)))->validate($request, true);
         if (isset($data['errors'])) {
-            return $this->form($data['errors'], $data['old'], 422);
+            return $this->dashboardForm('create', null, $data['errors'], $data['old'], 422);
         }
 
         try {
-            (new Vehicle(Database::connection($this->databaseConfig)))->create($this->customerId(), $data['vehicle']);
+            $vehicleId = (new Vehicle(Database::connection($this->databaseConfig)))
+                ->create($this->customerId(), $data['vehicle']);
         } catch (PDOException $exception) {
-            if ($exception->getCode() === '23000') {
-                return $this->form(
+            if ($this->isDuplicateKey($exception)) {
+                return $this->dashboardForm(
+                    'create',
+                    null,
                     ['license_plate' => 'Biển số xe đã được đăng ký trong hệ thống.'],
                     $data['old'],
                     422
@@ -119,7 +113,7 @@ final class VehicleController extends Controller
 
         flash('success', 'Đã thêm xe vào tài khoản.');
 
-        return Response::redirect(url('vehicles'));
+        return Response::redirect(url('profile?vehicle_id=' . $vehicleId . '#selected-vehicle'));
     }
 
     /**
@@ -134,15 +128,7 @@ final class VehicleController extends Controller
             return Response::notFound();
         }
 
-        return $this->view('customer/vehicles/form', [
-            'brands' => $model->activeBrands(),
-            'errors' => [],
-            'old' => $vehicle,
-            'editing' => true,
-            'vehicleId' => $vehicleId,
-            'success' => null,
-            'error' => null,
-        ]);
+        return Response::redirect(url('profile?vehicle_id=' . $vehicleId . '&edit_vehicle=' . $vehicleId . '#vehicle-form'));
     }
 
     /**
@@ -159,19 +145,19 @@ final class VehicleController extends Controller
 
         $data = (new VehicleFormValidator(Database::connection($this->databaseConfig)))->validate($request);
         if (isset($data['errors'])) {
-            return $this->form($data['errors'], $data['old'], 422, true, $vehicleId);
+            return $this->dashboardForm('edit', $vehicleId, $data['errors'], $data['old'], 422);
         }
 
         try {
             $model->updateForCustomer($vehicleId, $this->customerId(), $data['vehicle']);
         } catch (PDOException $exception) {
-            if ($exception->getCode() === '23000') {
-                return $this->form(
+            if ($this->isDuplicateKey($exception)) {
+                return $this->dashboardForm(
+                    'edit',
+                    $vehicleId,
                     ['license_plate' => 'Biển số xe đã được đăng ký cho một xe khác.'],
                     $data['old'],
-                    422,
-                    true,
-                    $vehicleId
+                    422
                 );
             }
 
@@ -180,7 +166,7 @@ final class VehicleController extends Controller
 
         flash('success', 'Đã cập nhật thông tin xe.');
 
-        return Response::redirect(url('vehicles'));
+        return Response::redirect(url('profile?vehicle_id=' . $vehicleId . '#vehicle-details'));
     }
 
     /**
@@ -200,7 +186,7 @@ final class VehicleController extends Controller
         if (!$deleted['deleted']) {
             flash('error', 'Không thể xóa xe đã có lịch hẹn hoặc lịch sử tiếp nhận.');
 
-            return Response::redirect(url('vehicles'));
+            return Response::redirect(url('profile?vehicle_id=' . $vehicleId . '#vehicle-details'));
         }
 
         $message = 'Đã xóa xe khỏi tài khoản.';
@@ -210,25 +196,67 @@ final class VehicleController extends Controller
         }
         flash('success', $message);
 
-        return Response::redirect(url('vehicles'));
+        return Response::redirect(url('profile#vehicles'));
     }
 
-    private function form(
+    /**
+     * @param array<string, string> $parameters
+     */
+    public function sendMessage(Request $request, array $parameters): Response
+    {
+        $vehicleId = $this->vehicleId($parameters);
+        $customerId = $this->customerId();
+        $pdo = Database::connection($this->databaseConfig);
+        if ((new Vehicle($pdo))->findForCustomer($vehicleId, $customerId) === null) {
+            return Response::notFound();
+        }
+
+        $messageInput = $request->input('message');
+        $message = is_string($messageInput) ? trim($messageInput) : '';
+        $returnUrl = url('profile?vehicle_id=' . $vehicleId . '#vehicle-inbox');
+        if (!Validator::stringLength($message, 1, 4000)) {
+            flash('error', 'Tin nhắn phải có từ 1 đến 4.000 ký tự.');
+
+            return Response::redirect($returnUrl);
+        }
+
+        if (!(new VehicleMessage($pdo))->sendFromCustomer($vehicleId, $customerId, $message)) {
+            return Response::notFound();
+        }
+
+        flash('success', 'Đã gửi phản hồi cho gara.');
+
+        return Response::redirect($returnUrl);
+    }
+
+    /**
+     * @param array<string, string> $errors
+     * @param array<string, mixed> $old
+     */
+    private function dashboardForm(
+        string $mode,
+        ?int $vehicleId,
         array $errors = [],
         array $old = [],
-        int $status = 200,
-        bool $editing = false,
-        ?int $vehicleId = null
+        int $status = 422
     ): Response {
-        return $this->view('customer/vehicles/form', [
-            'brands' => (new Vehicle(Database::connection($this->databaseConfig)))->activeBrands(),
-            'errors' => $errors,
-            'old' => $old,
-            'editing' => $editing,
-            'vehicleId' => $vehicleId,
-            'success' => null,
-            'error' => null,
-        ], $status);
+        $pdo = Database::connection($this->databaseConfig);
+        $customerId = $this->customerId();
+        $data = (new CustomerGarageDashboard($pdo))->forCustomer($customerId, $vehicleId, false);
+
+        return $this->view('profile/customer-dashboard', array_merge($data, [
+            'brands' => (new Vehicle($pdo))->activeBrands(),
+            'ticketStatuses' => MaintenanceTicket::STATUS_LABELS,
+            'invoiceStatuses' => Invoice::STATUS_LABELS,
+            'vehicleFormMode' => $mode,
+            'vehicleFormId' => $vehicleId,
+            'vehicleFormOld' => $old,
+            'vehicleFormErrors' => $errors,
+            'profileErrors' => [],
+            'passwordErrors' => [],
+            'success' => flash('success'),
+            'error' => flash('error'),
+        ]), $status);
     }
 
     /**
@@ -247,5 +275,11 @@ final class VehicleController extends Controller
     private function customerId(): int
     {
         return (int) $_SESSION['user_id'];
+    }
+
+    private function isDuplicateKey(PDOException $exception): bool
+    {
+        return ($exception->errorInfo[0] ?? null) === '23000'
+            && (int) ($exception->errorInfo[1] ?? 0) === 1062;
     }
 }

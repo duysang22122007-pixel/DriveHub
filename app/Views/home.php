@@ -117,56 +117,63 @@ $bookingLabel = $isCustomer ? 'Đặt lịch sửa chữa' : ($userRole === 'adm
 /* CONTACT SECTION */
 .contact-grid {
     display: grid;
-    grid-template-columns: 1.1fr .9fr;
-    gap: 42px;
+    grid-template-columns: minmax(0, 1.08fr) minmax(320px, .92fr);
+    gap: clamp(32px, 5vw, 64px);
     align-items: center;
 }
 
 .contact-copy h2 {
-    margin: 12px 0;
+    margin: 12px 0 10px;
+    font-size: clamp(2rem, 3vw, 2.7rem);
 }
 
 .contact-copy > p {
     color: var(--muted);
-    line-height: 1.8;
+    line-height: 1.75;
     max-width: 550px;
 }
 
 .contact-list {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 15px;
-    margin-top: 28px;
+    gap: 11px;
+    margin-top: 24px;
 }
 
 .contact-item {
     display: flex;
-    align-items: flex-start;
-    gap: 13px;
-    padding: 18px;
+    align-items: center;
+    gap: 15px;
+    min-height: 76px;
+    padding: 13px 16px;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: 13px;
     background: #fff;
-    transition: .25s ease;
+    box-shadow: 0 5px 16px #123b5d08;
+    transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
 
 .contact-item:hover {
-    transform: translateY(-4px);
+    transform: translateY(-2px);
     border-color: #bfdbfe;
-    box-shadow: 0 10px 25px #123b5d12;
+    box-shadow: 0 10px 22px #123b5d12;
 }
 
 .contact-symbol {
-    width: 44px;
-    height: 44px;
-    flex: 0 0 auto;
+    width: 46px;
+    height: 46px;
+    flex: 0 0 46px;
     display: grid;
     place-items: center;
-    border-radius: 12px;
-    background: var(--blue-light);
+    border: 1px solid #dbeafe;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #eff6ff, #e5edff);
     color: var(--blue);
-    font-size: 20px;
-    font-weight: 800;
+}
+
+.contact-symbol svg {
+    display: block;
+    width: 21px;
+    height: 21px;
 }
 
 .contact-item strong {
@@ -175,11 +182,15 @@ $bookingLabel = $isCustomer ? 'Đặt lịch sửa chữa' : ($userRole === 'adm
     font-size: .92rem;
 }
 
-.contact-item span {
+.contact-item > div {
+    min-width: 0;
+}
+
+.contact-item > div > span {
     display: block;
-    margin-top: 5px;
+    margin-top: 4px;
     color: var(--muted);
-    font-size: .85rem;
+    font-size: .87rem;
     line-height: 1.6;
     overflow-wrap: anywhere;
 }
@@ -235,10 +246,6 @@ $bookingLabel = $isCustomer ? 'Đặt lịch sửa chữa' : ($userRole === 'adm
     .contact-grid {
         grid-template-columns: 1fr;
         gap: 28px;
-    }
-
-    .contact-list {
-        grid-template-columns: 1fr;
     }
 
     .contact-card {
@@ -433,31 +440,37 @@ require __DIR__ . '/partials/customer-header.php';
             <div class="contact-list">
 
                 <div class="contact-item">
-                    <span class="contact-symbol">☎</span>
+                    <span class="contact-symbol" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M5 4h3l2 5-2 1.5a15 15 0 0 0 5.5 5.5L15 14l5 2v3c0 1.1-.9 2-2 2C9.7 21 3 14.3 3 6c0-1.1.9-2 2-2Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </span>
                     <div>
                         <strong>Điện thoại</strong>
                         <span>
-                            <?= e(($garage['phone'] ?? '') !== '' ? $garage['phone'] : 'Chưa cập nhật thông tin') ?>
+                            <?= e(($garage['phone'] ?? '') !== '' ? $garage['phone'] : 'Chưa cập nhật số điện thoại') ?>
                         </span>
                     </div>
                 </div>
 
                 <div class="contact-item">
-                    <span class="contact-symbol">⌖</span>
+                    <span class="contact-symbol" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="1.8"/></svg>
+                    </span>
                     <div>
                         <strong>Địa chỉ gara</strong>
                         <span>
-                            <?= e(($garage['address'] ?? '') !== '' ? $garage['address'] : 'Chưa cập nhật thông tin') ?>
+                            <?= e(($garage['address'] ?? '') !== '' ? $garage['address'] : 'Địa chỉ đang được cập nhật') ?>
                         </span>
                     </div>
                 </div>
 
                 <div class="contact-item">
-                    <span class="contact-symbol">◷</span>
+                    <span class="contact-symbol" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </span>
                     <div>
                         <strong>Giờ hoạt động</strong>
                         <span>
-                            <?= e(($garage['hours'] ?? '') !== '' ? $garage['hours'] : 'Vui lòng liên hệ gara') ?>
+                            <?= e(($garage['hours'] ?? '') !== '' ? $garage['hours'] : 'Vui lòng liên hệ gara để biết giờ hoạt động') ?>
                         </span>
                     </div>
                 </div>

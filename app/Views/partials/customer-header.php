@@ -31,10 +31,10 @@ $customerAppointmentsHref = $customerHeaderRole === 'admin'
     : ($customerHeaderRole === 'customer' ? url('appointments') : url('login'));
 $customerPrimaryHref = $customerHeaderRole === 'admin'
     ? url('admin')
-    : ($customerHeaderRole === 'customer' ? url('vehicles') : url('register'));
+    : ($customerHeaderRole === 'customer' ? url('profile') : url('register'));
 $customerPrimaryLabel = $customerHeaderRole === 'admin'
     ? 'Mở quản trị'
-    : ($customerHeaderRole === 'customer' ? 'Xe của tôi' : 'Đăng ký');
+    : ($customerHeaderRole === 'customer' ? 'Hồ sơ & Xe của tôi' : 'Đăng ký');
 $customerAccountHref = url('profile');
 $customerAccountLabel = $customerHeaderName !== ''
     ? $customerHeaderName
@@ -78,9 +78,11 @@ $customerHeaderGarage = is_array($garage ?? null)
                 <a href="<?= e(url('invoices')) ?>"<?= $activeCustomerNav === 'invoices' ? ' aria-current="page"' : '' ?>>Hóa đơn</a>
             <?php endif; ?>
             <div class="customer-header-actions">
-                <a class="customer-nav-primary" href="<?= e($customerPrimaryHref) ?>"<?= $activeCustomerNav === 'vehicles' ? ' aria-current="page"' : '' ?>><?= e($customerPrimaryLabel) ?></a>
-                <?php if ($customerHeaderRole === 'customer' || $customerHeaderRole === 'admin'): ?>
+                <a class="customer-nav-primary" href="<?= e($customerPrimaryHref) ?>"<?= ($customerHeaderRole === 'customer' && in_array($activeCustomerNav, ['vehicles', 'account'], true)) ? ' aria-current="page"' : '' ?>><?= e($customerPrimaryLabel) ?></a>
+                <?php if ($customerHeaderRole === 'admin'): ?>
                     <a class="customer-nav-account" href="<?= e($customerAccountHref) ?>"<?= $activeCustomerNav === 'account' ? ' aria-current="page"' : '' ?>><?= e($customerAccountLabel) ?></a>
+                <?php endif; ?>
+                <?php if ($customerHeaderRole === 'customer' || $customerHeaderRole === 'admin'): ?>
                     <form class="customer-logout-form" method="post" action="<?= e(url('logout')) ?>">
                         <?= csrf_field() ?>
                         <button class="customer-header-link customer-nav-logout" type="submit">Đăng xuất</button>
@@ -106,16 +108,31 @@ $customerHeaderGarage = is_array($garage ?? null)
             var bannerListEl = document.getElementById('customer-status-banner-list');
             var knownIds = null;
             var knownStatuses = null;
+            var displayedNotificationIds = null;
+            var bannerHideTimer = null;
 
             function renderNotifications(items) {
                 if (!bannerEl || !bannerListEl) {
                     return;
                 }
                 if (!Array.isArray(items) || items.length === 0) {
+                    if (bannerHideTimer !== null) {
+                        window.clearTimeout(bannerHideTimer);
+                        bannerHideTimer = null;
+                    }
+                    displayedNotificationIds = null;
                     bannerEl.hidden = true;
                     bannerListEl.innerHTML = '';
                     return;
                 }
+
+                var notificationIds = items.map(function (item) {
+                    return String(item.id);
+                }).join(',');
+                if (notificationIds === displayedNotificationIds) {
+                    return;
+                }
+                displayedNotificationIds = notificationIds;
 
                 var first = items[0];
                 bannerListEl.innerHTML = '';
@@ -141,6 +158,13 @@ $customerHeaderGarage = is_array($garage ?? null)
                 bannerListEl.appendChild(textWrap);
                 bannerListEl.appendChild(link);
                 bannerEl.hidden = false;
+                if (bannerHideTimer !== null) {
+                    window.clearTimeout(bannerHideTimer);
+                }
+                bannerHideTimer = window.setTimeout(function () {
+                    bannerEl.hidden = true;
+                    bannerHideTimer = null;
+                }, 5000);
             }
 
             async function checkForConfirmedAppointments() {

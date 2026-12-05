@@ -459,29 +459,31 @@ final class MaintenanceTicket
                 'description' => $desc,
             ]);
 
-            if ($newStatus === 'completed') {
-                $notifInfo = $this->pdo->prepare(
-                    'SELECT v.user_id, t.ticket_code, t.appointment_id, b.name AS brand_name, v.model, v.license_plate
-                     FROM maintenance_tickets AS t
-                     INNER JOIN vehicles AS v ON v.id = t.vehicle_id
-                     INNER JOIN vehicle_brands AS b ON b.id = v.brand_id
-                     WHERE t.id = :ticket_id
-                     LIMIT 1'
-                );
-                $notifInfo->execute(['ticket_id' => $ticketId]);
-                $info = $notifInfo->fetch(PDO::FETCH_ASSOC);
-                if ($info) {
-                    $this->pdo->prepare(
-                        'INSERT INTO notifications (user_id, title, content, type, is_read)
-                         VALUES (:user_id, :title, :content, :type, 0)'
-                    )->execute([
-                        'user_id' => (int) $info['user_id'],
-                        'title' => 'Xe đã sửa chữa hoàn tất (' . $info['ticket_code'] . ')',
-                        'content' => 'Phiếu sửa chữa ' . $info['ticket_code'] . ' cho xe '
-                            . $info['brand_name'] . ' ' . $info['model'] . ' (' . $info['license_plate'] . ') đã hoàn tất.',
-                        'type' => 'ticket_completed:' . $ticketId,
-                    ]);
-                }
+            $notifInfo = $this->pdo->prepare(
+                'SELECT v.user_id, t.ticket_code, b.name AS brand_name, v.model, v.license_plate
+                 FROM maintenance_tickets AS t
+                 INNER JOIN vehicles AS v ON v.id = t.vehicle_id
+                 INNER JOIN vehicle_brands AS b ON b.id = v.brand_id
+                 WHERE t.id = :ticket_id
+                 LIMIT 1'
+            );
+            $notifInfo->execute(['ticket_id' => $ticketId]);
+            $info = $notifInfo->fetch(PDO::FETCH_ASSOC);
+            if ($info) {
+                $isCompleted = $newStatus === 'completed';
+                $this->pdo->prepare(
+                    'INSERT INTO notifications (user_id, title, content, type, is_read)
+                     VALUES (:user_id, :title, :content, :type, 0)'
+                )->execute([
+                    'user_id' => (int) $info['user_id'],
+                    'title' => $isCompleted
+                        ? 'Xe đã sửa chữa hoàn tất (' . $info['ticket_code'] . ')'
+                        : 'Tiến trình xe đã được cập nhật',
+                    'content' => 'Phiếu sửa chữa ' . $info['ticket_code'] . ' cho xe '
+                        . $info['brand_name'] . ' ' . $info['model'] . ' (' . $info['license_plate']
+                        . ') đang ở trạng thái "' . $statusLabel . '". ' . $desc,
+                    'type' => ($isCompleted ? 'ticket_completed:' : 'ticket_status:') . $ticketId,
+                ]);
             }
 
             $this->pdo->commit();
@@ -1132,6 +1134,7 @@ final class MaintenanceTicket
                     v.model, v.license_plate, b.name AS brand_name,
                     inv.id AS invoice_id, inv.invoice_code, inv.total_amount AS invoice_total,
                     inv.amount_paid AS invoice_paid, inv.status AS invoice_status,
+                    inv.updated_at AS invoice_updated_at,
                     COALESCE((SELECT SUM(d.quantity * d.unit_price) FROM maintenance_details AS d WHERE d.ticket_id = t.id AND d.status <> 'skipped'), 0) AS total_cost,
                     (SELECT COUNT(*) FROM maintenance_details AS d WHERE d.ticket_id = t.id AND d.status <> 'skipped') AS active_item_count,
                     (SELECT COUNT(*) FROM maintenance_details AS d WHERE d.ticket_id = t.id AND d.status = 'completed') AS completed_item_count
@@ -1148,6 +1151,54 @@ final class MaintenanceTicket
         $tickets = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return $this->hydrateTicketsWithItemsAndHistories($tickets);
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    public function unreadProgressCountsByVehicleForCustomer(int $customerId): array
+    {
+        $statement = $this->pdo->prepare(
+            "SELECT t.vehicle_id, COUNT(n.id) AS unread_count
+             FROM maintenance_tickets AS t
+             INNER JOIN vehicles AS v ON v.id = t.vehicle_id AND v.user_id = :customer_id
+             INNER JOIN notifications AS n
+                ON n.user_id = v.user_id
+               AND n.is_read = 0
+               AND n.type IN (CONCAT('ticket_status:', t.id), CONCAT('ticket_completed:', t.id))
+             GROUP BY t.vehicle_id"
+        );
+        $statement->execute(['customer_id' => $customerId]);
+
+        $counts = [];
+        foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $counts[(int) $row['vehicle_id']] = (int) $row['unread_count'];
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Mark only status notifications for tickets belonging to this customer's vehicle as read.
+     */
+    public function markProgressNotificationsReadForCustomerVehicle(int $vehicleId, int $customerId): void
+    {
+        $statement = $this->pdo->prepare(
+            "UPDATE notifications AS n
+             INNER JOIN maintenance_tickets AS t
+                ON n.type IN (CONCAT('ticket_status:', t.id), CONCAT('ticket_completed:', t.id))
+             INNER JOIN vehicles AS v ON v.id = t.vehicle_id
+             SET n.is_read = 1
+             WHERE v.id = :vehicle_id
+               AND v.user_id = :customer_id
+               AND n.user_id = :notification_customer_id
+               AND n.is_read = 0"
+        );
+        $statement->execute([
+            'vehicle_id' => $vehicleId,
+            'customer_id' => $customerId,
+            'notification_customer_id' => $customerId,
+        ]);
     }
 
     /**

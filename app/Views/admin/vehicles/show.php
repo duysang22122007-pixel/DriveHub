@@ -30,6 +30,40 @@ ob_start();
 <section class="panel">
     <div class="panel-head">
         <div>
+            <h2 class="panel-title">Hộp thư với khách hàng</h2>
+            <p class="panel-description">Trao đổi riêng về <?= e($vehicle['brand_name']) ?> <?= e($vehicle['model']) ?> · <?= e($vehicle['license_plate']) ?>.</p>
+        </div>
+    </div>
+    <div class="panel-body">
+        <?php if ($messages === []): ?>
+            <div class="empty-state">Chưa có tin nhắn về phương tiện này.</div>
+        <?php else: ?>
+            <div style="display:grid;gap:10px;max-height:420px;overflow:auto;margin-bottom:16px;">
+                <?php foreach ($messages as $message): ?>
+                    <?php $fromAdmin = $message['sender_role'] === 'admin'; ?>
+                    <article style="max-width:92%;padding:11px 13px;border:1px solid <?= $fromAdmin ? '#bfdbfe' : '#e3eaf1' ?>;border-radius:11px;background:<?= $fromAdmin ? '#eff6ff' : '#f8fafc' ?>;<?= $fromAdmin ? 'margin-left:auto;' : '' ?>">
+                        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;color:#667788;font-size:12px;">
+                            <strong style="color:#123b5d;"><?= e($message['sender_name']) ?> · <?= $fromAdmin ? 'Admin' : 'Khách hàng' ?></strong>
+                            <time><?= e(date('d/m/Y H:i', strtotime((string) $message['created_at']))) ?></time>
+                        </div>
+                        <p style="margin:7px 0 0;color:#253f55;white-space:pre-wrap;overflow-wrap:anywhere;"><?= e($message['message']) ?></p>
+                        <div style="margin-top:7px;color:#667788;font-size:11px;"><?= (int) $message['is_read'] === 1 ? 'Đã đọc' : 'Chưa đọc' ?></div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+        <form method="post" action="<?= e(url('admin/vehicles/' . (int) $customer['id'] . '/' . (int) $vehicle['id'] . '/messages')) ?>">
+            <?= csrf_field() ?>
+            <label for="admin-vehicle-message" style="display:block;margin-bottom:6px;font-weight:700;">Gửi tin nhắn cho khách hàng</label>
+            <textarea id="admin-vehicle-message" name="message" rows="4" maxlength="4000" required style="width:100%;padding:10px 12px;border:1px solid #cbd6e1;border-radius:8px;font:inherit;" placeholder="Cập nhật tình trạng xe hoặc trả lời khách hàng..."></textarea>
+            <button class="button" type="submit" style="margin-top:9px;">Gửi phản hồi</button>
+        </form>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-head">
+        <div>
             <h2 class="panel-title">Lịch sử bảo dưỡng &amp; sửa chữa</h2>
             <p class="panel-description">Toàn bộ các lần tiếp nhận, hạng mục đã thực hiện, chi phí và nhật ký bảo dưỡng của xe.</p>
         </div>
