@@ -110,18 +110,30 @@ final class Vehicle
     }
 
     /**
-      * @param array{brand_id: int, model_id: ?int, model: string, license_plate: string, manufacture_year: ?int, color: ?string, current_mileage: int} $data
+     * @param array{brand_id: int, model_id: ?int, model: string, license_plate: string, manufacture_year: ?int, color: ?string, current_mileage: int, image_path?: ?string} $data
      */
     public function updateForCustomer(int $vehicleId, int $customerId, array $data): bool
     {
         $statement = $this->pdo->prepare(
             'UPDATE vehicles
-             SET brand_id = :brand_id, vehicle_model_id = NULL, model = :model, license_plate = :license_plate,
-                 manufacture_year = :manufacture_year, color = :color, current_mileage = :current_mileage
+             SET brand_id = :brand_id,
+                 vehicle_model_id = CASE
+                     WHEN brand_id = :catalog_brand_id AND model = :catalog_model THEN vehicle_model_id
+                     ELSE NULL
+                 END,
+                 image_path = :image_path,
+                 model = :model,
+                 license_plate = :license_plate,
+                 manufacture_year = :manufacture_year,
+                 color = :color,
+                 current_mileage = :current_mileage
              WHERE id = :id AND user_id = :user_id'
         );
         $statement->execute([
+            'catalog_brand_id' => $data['brand_id'],
+            'catalog_model' => $data['model'],
             'brand_id' => $data['brand_id'],
+            'image_path' => $data['image_path'] ?? null,
             'model' => $data['model'],
             'license_plate' => $data['license_plate'],
             'manufacture_year' => $data['manufacture_year'],

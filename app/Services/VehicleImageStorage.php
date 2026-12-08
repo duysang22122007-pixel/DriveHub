@@ -10,7 +10,7 @@ use RuntimeException;
 
 final class VehicleImageStorage
 {
-    private const MAX_SIZE = 3145728;
+    private const MAX_SIZE = 5242880;
     private const UPLOAD_PREFIX = 'assets/uploads/vehicles/';
 
     /**
@@ -32,7 +32,7 @@ final class VehicleImageStorage
         }
         if ($error !== UPLOAD_ERR_OK) {
             $message = in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
-                ? 'Hình ảnh phải có dung lượng tối đa 3 MB.'
+                ? 'Hình ảnh phải có dung lượng tối đa 5 MB.'
                 : 'Không thể nhận tệp hình ảnh đã tải lên.';
             throw new \InvalidArgumentException($message);
         }
@@ -48,12 +48,12 @@ final class VehicleImageStorage
             || $reportedSize < 1
             || $reportedSize > self::MAX_SIZE
         ) {
-            throw new \InvalidArgumentException('Hình ảnh phải có dung lượng tối đa 3 MB.');
+            throw new \InvalidArgumentException('Hình ảnh phải có dung lượng tối đa 5 MB.');
         }
 
         $actualSize = filesize($temporaryPath);
         if ($actualSize === false || $actualSize !== $reportedSize || $actualSize < 1 || $actualSize > self::MAX_SIZE) {
-            throw new \InvalidArgumentException('Dung lượng hình ảnh không hợp lệ hoặc vượt quá 3 MB.');
+            throw new \InvalidArgumentException('Dung lượng hình ảnh không hợp lệ hoặc vượt quá 5 MB.');
         }
 
         $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
