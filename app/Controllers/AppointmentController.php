@@ -459,7 +459,11 @@ final class AppointmentController extends Controller
                 break;
             }
         }
-        if ($requestedStep !== null) {
+        $vehicles = (new Vehicle($pdo))->forCustomer($customerId);
+        if ($vehicles === []) {
+            $requestedStep = null;
+            $activeStep = 1;
+        } elseif ($requestedStep !== null) {
             $activeStep = $requestedStep;
         }
 
@@ -468,7 +472,7 @@ final class AppointmentController extends Controller
         return $this->view('customer/appointments/create', [
             'customer' => $customer,
             'garage' => $this->garage,
-            'vehicles' => (new Vehicle($pdo))->forCustomer($customerId),
+            'vehicles' => $vehicles,
             'services' => (new Service($pdo))->listActive(48),
             'errors' => $errors,
             'old' => $old,

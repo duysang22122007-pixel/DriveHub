@@ -231,8 +231,12 @@ require __DIR__ . '/../../partials/customer-header.php';
         'appointment_time',
         <?= json_encode($old['appointment_time'] ?? '', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?>
     );
-    const requestedStep = <?= $requestedStep !== null ? (int) $requestedStep : 'null' ?>;
-    const initialStep = Number(requestedStep || window.DriveHubFormDrafts.meta(form, 'step', <?= (int) $activeStep ?>));
+    const hasVehicles = <?= $vehicles !== [] ? 'true' : 'false' ?>;
+    const hasSelectedVehicle = () => Boolean(form.querySelector('input[name="vehicle_id"]:checked'));
+    const requestedStep = hasVehicles ? <?= $requestedStep !== null ? (int) $requestedStep : 'null' ?> : null;
+    const initialStep = (hasVehicles && hasSelectedVehicle())
+        ? Number(requestedStep || window.DriveHubFormDrafts.meta(form, 'step', <?= (int) $activeStep ?>))
+        : 1;
     let activeStep = initialStep;
     let submitting = false;
     let availabilityRequest = 0;
@@ -462,7 +466,9 @@ require __DIR__ . '/../../partials/customer-header.php';
     });
     form.addEventListener('input', updateSummary);
     form.addEventListener('drivehub:form-draft-restored', (event) => {
-        const restoredStep = requestedStep || Number(event.detail.meta.step || initialStep);
+        const restoredStep = (hasVehicles && hasSelectedVehicle())
+            ? (requestedStep || Number(event.detail.meta.step || initialStep))
+            : 1;
         form.querySelectorAll('.choice-card, .vehicle-choice, .service-card').forEach((label) => {
             const control = label.querySelector('input');
             label.classList.toggle('is-selected', Boolean(control && control.checked));
