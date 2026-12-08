@@ -9,6 +9,25 @@ foreach ($vehicles as $vehicle) {
         break;
     }
 }
+$resolveVehicleImage = static function (array $vehicle): string {
+    $path = $vehicle['image_path'] ?? null;
+    if (is_string($path) && $path !== '' && !str_contains($path, '..') && !str_contains($path, '\\')) {
+        $publicRoot = dirname(__DIR__, 3) . '/public/';
+        $allowedPrefix = 'assets/uploads/vehicles/';
+        $name = str_starts_with($path, $allowedPrefix) ? substr($path, strlen($allowedPrefix)) : '';
+        if (str_starts_with($path, $allowedPrefix) && preg_match('/\A[a-f0-9]{32}\.(?:jpg|png|webp)\z/', $name) === 1 && is_file($publicRoot . $path)) {
+            return url($path);
+        }
+        if (str_starts_with($path, 'assets/images/') && is_file($publicRoot . $path)) {
+            return url($path);
+        }
+    }
+    $catalog = $vehicle['catalog_image'] ?? null;
+    if (is_string($catalog) && $catalog !== '' && !str_contains($catalog, '..') && !str_contains($catalog, '\\') && str_starts_with($catalog, 'assets/images/') && is_file(dirname(__DIR__, 3) . '/public/' . $catalog)) {
+        return url($catalog);
+    }
+    return url('assets/images/vehicle-placeholder.svg');
+};
 $totalUnreadMessages = array_sum($unreadMessagesByVehicle);
 $totalUnreadUpdates = array_sum($unreadUpdatesByVehicle);
 $vehicleFormOld = is_array($vehicleFormOld ?? null) ? $vehicleFormOld : [];
@@ -119,8 +138,12 @@ require __DIR__ . '/../partials/customer-header.php';
             <div><h2>Xe của tôi</h2><p>Mỗi xe có hồ sơ tiến trình và hộp thư trao đổi riêng với gara.</p></div>
             <a class="button" href="<?= e(url('profile?add_vehicle=1#vehicle-form')) ?>">+ Thêm xe</a>
         </div>
-        <?php if ($vehicles === []): ?>
-            <div class="empty"><strong>Bạn chưa đăng ký xe.</strong><p>Thêm xe để bắt đầu quản lý hồ sơ và tiến trình sửa chữa.</p></div>
+                <?php if ($vehicles === []): ?>
+            <div class="empty">
+                <strong>Bạn chưa có phương tiện nào.</strong>
+                <p>Thêm xe để bắt đầu theo dõi thông tin, hình ảnh và tiến trình sửa chữa tại AutoCare Hub.</p>
+                <div style="margin-top:14px"><a class="button" href="<?= e(url('profile?add_vehicle=1#vehicle-form')) ?>">+ Đăng ký xe ngay</a></div>
+            </div>
         <?php else: ?>
             <div class="vehicle-grid" aria-label="Danh sách xe của tôi">
                 <?php foreach ($vehicles as $vehicle): ?>
@@ -134,26 +157,31 @@ require __DIR__ . '/../partials/customer-header.php';
                     $unreadMessages = (int) ($unreadMessagesByVehicle[$vehicleId] ?? 0);
                     $unreadUpdates = (int) ($unreadUpdatesByVehicle[$vehicleId] ?? 0);
                     ?>
-                    <article class="vehicle-card <?= $vehicleId === (int) $selectedVehicleId ? 'is-selected' : '' ?>">
-                        <div class="vehicle-card-head">
-                            <div>
-                                <h3><?= e($vehicle['brand_name']) ?> <?= e($vehicle['model']) ?></h3>
-                                <span class="plate"><?= e($vehicle['license_plate']) ?></span>
+                                        <article class="vehicle-card <?= $vehicleId === (int) $selectedVehicleId ? 'is-selected' : '' ?>">
+                        <div class="vehicle-card-media">
+                            <img src="<?= e($resolveVehicleImage($vehicle)) ?>" alt="Ảnh phương tiện <?= e($vehicle['brand_name']) ?> <?= e($vehicle['model']) ?>" loading="lazy" onerror="this.onerror=null;this.src='<?= e(url('assets/images/vehicle-placeholder.svg')) ?>';">
+                        </div>
+                        <div class="vehicle-card-body">
+                            <div class="vehicle-card-head">
+                                <div>
+                                    <h3><?= e($vehicle['brand_name']) ?> <?= e($vehicle['model']) ?></h3>
+                                    <span class="plate"><?= e($vehicle['license_plate']) ?></span>
+                                </div>
                             </div>
-                        </div>
-                        <div class="vehicle-facts">
-                            <span><?= e($vehicle['manufacture_year'] ?: 'Năm chưa cập nhật') ?></span>
-                            <span><?= e($vehicle['color'] ?: 'Màu chưa cập nhật') ?></span>
-                            <span><?= e(number_format((int) $vehicle['current_mileage'], 0, ',', '.')) ?> km</span>
-                        </div>
-                        <span class="status <?= e($vehicleStatus) ?>"><?= e($statusLabel) ?></span>
-                        <?php if ($unreadMessages > 0 || $unreadUpdates > 0): ?>
                             <div class="vehicle-facts">
-                                <?php if ($unreadMessages > 0): ?><span class="pill alert"><?= $unreadMessages ?> tin nhắn mới</span><?php endif; ?>
-                                <?php if ($unreadUpdates > 0): ?><span class="pill alert"><?= $unreadUpdates ?> cập nhật mới</span><?php endif; ?>
+                                <span><?= e($vehicle['manufacture_year'] ?: 'Chưa có năm sản xuất') ?></span>
+                                <span><?= e($vehicle['color'] ?: 'Chưa có màu xe') ?></span>
+                                <span><?= e(number_format((int) $vehicle['current_mileage'], 0, ',', '.')) ?> km</span>
                             </div>
-                        <?php endif; ?>
-                        <a class="button secondary" href="<?= e(url('profile?vehicle_id=' . $vehicleId . '#selected-vehicle')) ?>">Xem xe &amp; tiến trình</a>
+                            <span class="status <?= e($vehicleStatus) ?>"><?= e($statusLabel) ?></span>
+                            <?php if ($unreadMessages > 0 || $unreadUpdates > 0): ?>
+                                <div class="vehicle-facts">
+                                    <?php if ($unreadMessages > 0): ?><span class="pill alert"><?= $unreadMessages ?> tin nhắn mới</span><?php endif; ?>
+                                    <?php if ($unreadUpdates > 0): ?><span class="pill alert"><?= $unreadUpdates ?> cập nhật mới</span><?php endif; ?>
+                                </div>
+                            <?php endif; ?>
+                            <a class="button secondary" href="<?= e(url('profile?vehicle_id=' . $vehicleId . '#selected-vehicle')) ?>">Xem xe &amp; tiến trình</a>
+                        </div>
                     </article>
                 <?php endforeach; ?>
             </div>
@@ -171,7 +199,7 @@ require __DIR__ . '/../partials/customer-header.php';
             <div class="section-head">
                 <div><h2><?= $editingVehicle ? 'Cập nhật xe' : 'Đăng ký xe mới' ?></h2><p>Thông tin được lưu vào hồ sơ xe của bạn.</p></div>
             </div>
-            <form class="form-card" method="post" action="<?= e(url($vehicleFormAction)) ?>">
+            <form class="form-card" method="post" enctype="multipart/form-data" action="<?= e(url($vehicleFormAction)) ?>" id="vehicle-main-form">
                 <?= csrf_field() ?>
                 <div class="field-grid">
                     <div class="field">
@@ -219,6 +247,27 @@ require __DIR__ . '/../partials/customer-header.php';
                         <?php if (isset($vehicleFormErrors['current_mileage'])): ?><p class="field-error"><?= e($vehicleFormErrors['current_mileage']) ?></p><?php endif; ?>
                     </div>
                 </div>
+                    <div class="field vehicle-image-field">
+                        <label for="vehicle-image">Ảnh phương tiện <?= $editingVehicle ? '(tùy chọn khi thay ảnh)' : '(bắt buộc)' ?></label>
+                        <div class="vehicle-upload" id="vehicle-upload">
+                            <div class="vehicle-upload-preview" id="vehicle-image-preview" data-placeholder="<?= e(url('assets/images/vehicle-placeholder.svg')) ?>">
+                                <?php $formImage = $editingVehicle && isset($vehicleFormOld['id']) ? $resolveVehicleImage($vehicleFormOld) : url('assets/images/vehicle-placeholder.svg'); ?>
+                                <img id="vehicle-image-preview-img" src="<?= e($formImage) ?>" alt="<?= $editingVehicle ? 'Ảnh hiện tại của phương tiện' : 'Ảnh xem trước phương tiện' ?>">
+                            </div>
+                            <div class="vehicle-upload-body">
+                                <p class="vehicle-upload-title">Tải ảnh thực tế của xe</p>
+                                <p class="vehicle-upload-copy">Kéo thả ảnh vào đây hoặc chọn từ thiết bị. Ảnh giúp nhận diện phương tiện nhanh hơn trong hồ sơ.</p>
+                                <div class="vehicle-upload-actions">
+                                    <label class="button secondary small" for="vehicle-image">Chọn ảnh</label>
+                                    <button class="button secondary small" type="button" id="vehicle-image-clear" hidden>Gỡ ảnh đã chọn</button>
+                                </div>
+                                <p class="vehicle-upload-note">Định dạng: JPG, JPEG, PNG, WEBP. Dung lượng tối đa 5 MB.</p>
+                                <?php if (isset($vehicleFormErrors['image'])): ?><p class="field-error"><?= e($vehicleFormErrors['image']) ?></p><?php endif; ?>
+                            </div>
+                        </div>
+                        <input class="vehicle-upload-input" id="vehicle-image" type="file" name="image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" <?= $editingVehicle ? '' : 'required' ?>>
+                    </div>
+                </div>
                 <div class="form-actions">
                     <button class="button" type="submit"><?= $editingVehicle ? 'Lưu thay đổi' : 'Thêm xe' ?></button>
                     <a class="button secondary" href="<?= e(url('profile' . ($selectedVehicleId !== null ? '?vehicle_id=' . (int) $selectedVehicleId : '') . '#vehicles')) ?>">Hủy</a>
@@ -247,7 +296,9 @@ require __DIR__ . '/../partials/customer-header.php';
                     </form>
                 </div>
             </div>
-            <div class="selected-facts">
+            <div class=""selected-visual"">
+                <img src=""<?= e($resolveVehicleImage($selectedVehicle)) ?>"" alt=""Ảnh phương tiện <?= e($selectedVehicle['brand_name']) ?> <?= e($selectedVehicle['model']) ?>"" onerror=""this.onerror=null;this.src='<?= e(url('assets/images/vehicle-placeholder.svg')) ?>';"">
+            </div>            <div class="selected-facts">
                 <div class="fact"><span>Hãng xe</span><strong><?= e($selectedVehicle['brand_name']) ?></strong></div>
                 <div class="fact"><span>Dòng xe</span><strong><?= e($selectedVehicle['model']) ?></strong></div>
                 <div class="fact"><span>Biển số</span><strong><?= e($selectedVehicle['license_plate']) ?></strong></div>
@@ -368,6 +419,43 @@ require __DIR__ . '/../partials/customer-header.php';
     <?php endif; ?>
 </main>
 <footer class="footer">AutoCare Hub · Hồ sơ xe, tiến trình và trao đổi được lưu theo từng phương tiện.</footer>
+<?php if ($vehicleFormMode !== ''): ?>
+<script>
+(() => {
+    const input = document.getElementById('vehicle-image');
+    const preview = document.getElementById('vehicle-image-preview-img');
+    const clearBtn = document.getElementById('vehicle-image-clear');
+    const drop = document.getElementById('vehicle-upload');
+    if (!input || !preview || !clearBtn || !drop) return;
+    const originalSrc = preview.getAttribute('src') || '';
+    let objectUrl = null;
+    const resetPreview = () => {
+        if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+        preview.src = originalSrc;
+        clearBtn.hidden = true;
+    };
+    const showFile = (file) => {
+        if (!file || !file.type || !file.type.startsWith('image/')) return;
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = URL.createObjectURL(file);
+        preview.src = objectUrl;
+        clearBtn.hidden = false;
+    };
+    input.addEventListener('change', () => showFile(input.files && input.files[0]));
+    clearBtn.addEventListener('click', () => { input.value = ''; resetPreview(); });
+    ['dragenter','dragover'].forEach((evt) => drop.addEventListener(evt, (e) => { e.preventDefault(); drop.classList.add('is-dragover'); }));
+    ['dragleave','drop'].forEach((evt) => drop.addEventListener(evt, (e) => { e.preventDefault(); drop.classList.remove('is-dragover'); }));
+    drop.addEventListener('drop', (e) => {
+        const file = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files[0] : null;
+        if (!file) return;
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        showFile(file);
+    });
+})();
+</script>
+<?php endif; ?>
 <?php if ($vehicleFormMode === 'create'): ?>
 <script>
 (() => {
