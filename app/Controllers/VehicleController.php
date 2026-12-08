@@ -89,15 +89,27 @@ final class VehicleController extends Controller
 
     public function store(Request $request): Response
     {
-        $data = (new VehicleFormValidator(Database::connection($this->databaseConfig)))->validate($request, true);
+        $pdo = Database::connection($this->databaseConfig);
+        $data = (new VehicleFormValidator($pdo))->validate($request, true);
         if (isset($data['errors'])) {
             return $this->dashboardForm('create', null, $data['errors'], $data['old'], 422);
         }
 
+        $images = new VehicleImageStorage();
         try {
-            $vehicleId = (new Vehicle(Database::connection($this->databaseConfig)))
-                ->create($this->customerId(), $data['vehicle']);
+            $imagePath = $images->store($request);
+        } catch (\InvalidArgumentException $exception) {
+            return $this->dashboardForm('create', null, ['image' => $exception->getMessage()], $data['old'], 422);
+        }
+        if ($imagePath === null) {
+            return $this->dashboardForm('create', null, ['image' => 'Vui lòng chọn ảnh phương tiện.'], $data['old'], 422);
+        }
+        $data['vehicle']['image_path'] = $imagePath;
+
+        try {
+            $vehicleId = (new Vehicle($pdo))->create($this->customerId(), $data['vehicle']);
         } catch (PDOException $exception) {
+            $this->cleanupImage($pdo, $images, $imagePath);
             if ($this->isDuplicateKey($exception)) {
                 return $this->dashboardForm(
                     'create',
@@ -108,6 +120,9 @@ final class VehicleController extends Controller
                 );
             }
 
+            throw $exception;
+        } catch (\Throwable $exception) {
+            $this->cleanupImage($pdo, $images, $imagePath);
             throw $exception;
         }
 
@@ -137,20 +152,30 @@ final class VehicleController extends Controller
     public function update(Request $request, array $parameters): Response
     {
         $vehicleId = $this->vehicleId($parameters);
-        $model = new Vehicle(Database::connection($this->databaseConfig));
+        $pdo = Database::connection($this->databaseConfig);
+        $model = new Vehicle($pdo);
         $existing = $model->findForCustomer($vehicleId, $this->customerId());
         if ($existing === null) {
             return Response::notFound();
         }
 
-        $data = (new VehicleFormValidator(Database::connection($this->databaseConfig)))->validate($request);
+        $data = (new VehicleFormValidator($pdo))->validate($request);
         if (isset($data['errors'])) {
             return $this->dashboardForm('edit', $vehicleId, $data['errors'], $data['old'], 422);
         }
 
+        $images = new VehicleImageStorage();
+        try {
+            $newImagePath = $images->store($request);
+        } catch (\InvalidArgumentException $exception) {
+            return $this->dashboardForm('edit', $vehicleId, ['image' => $exception->getMessage()], $data['old'], 422);
+        }
+        $data['vehicle']['image_path'] = $newImagePath ?? $existing['image_path'];
+
         try {
             $model->updateForCustomer($vehicleId, $this->customerId(), $data['vehicle']);
         } catch (PDOException $exception) {
+            $this->cleanupImage($pdo, $images, $newImagePath);
             if ($this->isDuplicateKey($exception)) {
                 return $this->dashboardForm(
                     'edit',
@@ -162,11 +187,24 @@ final class VehicleController extends Controller
             }
 
             throw $exception;
+        } catch (\Throwable $exception) {
+            $this->cleanupImage($pdo, $images, $newImagePath);
+            throw $exception;
         }
 
-        flash('success', 'Đã cập nhật thông tin xe.');
+        $message = 'Đã cập nhật thông tin xe.';
+        if (
+            $newImagePath !== null
+            && $existing['image_path'] !== $newImagePath
+            && !$images->deleteIfUnused($pdo, $existing['image_path'])
+        ) {
+            error_log('Unable to remove replaced customer vehicle image: ' . (string) $existing['image_path']);
+            $message .= ' Tuy nhiên, chưa thể dọn ảnh cũ.';
+        }
 
-        return Response::redirect(url('profile?vehicle_id=' . $vehicleId . '#vehicle-details'));
+        flash('success', $message);
+
+        return Response::redirect(url('profile?vehicle_id=' . $vehicleId . '#selected-vehicle'));
     }
 
     /**
@@ -275,6 +313,13 @@ final class VehicleController extends Controller
     private function customerId(): int
     {
         return (int) $_SESSION['user_id'];
+    }
+
+    private function cleanupImage(\PDO $pdo, VehicleImageStorage $images, ?string $path): void
+    {
+        if ($path !== null && !$images->deleteIfUnused($pdo, $path)) {
+            error_log('Unable to remove unreferenced vehicle image: ' . $path);
+        }
     }
 
     private function isDuplicateKey(PDOException $exception): bool
