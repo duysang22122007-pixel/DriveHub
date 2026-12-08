@@ -53,6 +53,50 @@ $passwordErrors = is_array($passwordErrors ?? null) ? $passwordErrors : [];
         @media(max-width:900px){.vehicle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.selected-grid{grid-template-columns:1fr}}
         @media(max-width:640px){main,footer{width:calc(100% - 28px)}main{padding-top:24px}.hero,.section-head{align-items:flex-start;flex-direction:column}.section{padding:16px}.profile-grid,.vehicle-grid,.field-grid,.selected-facts{grid-template-columns:1fr}.field.full{grid-column:auto}.vehicle-card .button{width:100%}.form-actions .button{flex:1}.message{max-width:100%}}
     </style>
+    <style id="vehicle-image-styles">
+        #vehicle-form .vehicle-image-field{grid-column:1/-1;display:grid;gap:10px;margin-top:4px}
+        .vehicle-image-label{color:#29445b;font-size:.86rem;font-weight:700}
+        .vehicle-upload{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:18px;align-items:start;padding:16px;border:1.5px dashed #cbd6e1;border-radius:14px;background:#FAF9F6;transition:border-color .15s ease,background .15s ease}
+        .vehicle-upload.is-dragover{border-color:#C88955;background:#F0ECE4}
+        .vehicle-upload-preview{position:relative;display:grid;place-items:center;width:100%;max-width:480px;aspect-ratio:4/3;overflow:hidden;border:1px solid #e3eaf1;border-radius:12px;background:#F0ECE4}
+        .vehicle-upload-preview img{display:block;width:100%;height:100%;object-fit:contain;background:#F0ECE4}
+        .vehicle-upload-badge{position:absolute;top:10px;left:10px;padding:4px 9px;border-radius:999px;background:#20313B;color:#FAF9F6;font-size:.72rem;font-weight:800;letter-spacing:.02em}
+        .vehicle-upload-body{display:grid;gap:10px;min-width:0}
+        .vehicle-image-tabs{display:flex;flex-wrap:wrap;gap:7px}
+        .vehicle-image-tab{flex:0 0 auto;min-height:34px;padding:0 12px;border:1px solid #d5dee7;border-radius:999px;background:#FAF9F6;color:#20313B;font:inherit;font-size:.82rem;font-weight:750;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+        .vehicle-image-tab:hover{border-color:#C88955;color:#C88955}
+        .vehicle-image-tab.is-active{background:#20313B;border-color:#20313B;color:#FAF9F6}
+        .vehicle-image-panels{display:grid;gap:6px}
+        .vehicle-image-panels [hidden]{display:none}
+        .vehicle-image-panels label{color:#29445b;font-size:.82rem;font-weight:700}
+        .vehicle-upload-title{margin:0;color:#20313B;font-size:.92rem;font-weight:800}
+        .vehicle-upload-copy{margin:0;color:#667788;font-size:.83rem;line-height:1.55}
+        .vehicle-upload-actions{display:flex;flex-wrap:wrap;gap:8px}
+        .vehicle-upload-input{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+        .vehicle-image-url{width:100%;min-height:42px;padding:9px 11px;border:1px solid #cbd6e1;border-radius:8px;background:#fff;color:#172b3b;font:inherit}
+        .vehicle-upload-footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+        .vehicle-image-remove{min-height:34px;padding:0 12px;border:1px solid #C88955;border-radius:8px;background:#F0ECE4;color:#20313B;font:inherit;font-size:.82rem;font-weight:750;cursor:pointer}
+        .vehicle-image-remove:hover{background:#C88955;color:#FAF9F6}
+        .vehicle-image-status{font-size:.8rem;color:#667788}
+        .vehicle-image-status.is-error{color:#b42318}
+        .vehicle-image-status.is-success{color:#067647}
+        .vehicle-upload-note{margin:0;color:#748395;font-size:.78rem}
+        .vehicle-upload-hint{margin:0;padding:9px 12px;border:1px dashed #C88955;border-radius:8px;background:#F0ECE4;color:#20313B;font-size:.8rem;font-weight:700}
+        .vehicle-card-media{aspect-ratio:16/9;overflow:hidden;border:1px solid #e3eaf1;border-radius:12px;background:#F0ECE4}
+        .vehicle-card-media img{display:block;width:100%;height:100%;object-fit:cover}
+        .selected-visual{width:100%;max-width:960px;aspect-ratio:16/9;overflow:hidden;margin:0 auto 16px;border:1px solid #e3eaf1;border-radius:14px;background:#F0ECE4}
+        .selected-visual img{display:block;width:100%;height:100%;object-fit:cover}
+        @media(max-width:900px){
+            .vehicle-upload{grid-template-columns:1fr}
+            .vehicle-upload-preview{max-width:none}
+        }
+        @media(max-width:640px){
+            .vehicle-upload{padding:13px;gap:13px}
+            .vehicle-image-tab{flex:1 1 auto}
+            .vehicle-image-remove,.vehicle-upload-actions .button{width:100%}
+            .selected-visual{border-radius:12px}
+        }
+    </style>
 </head>
 <body>
 <?php
@@ -248,24 +292,55 @@ require __DIR__ . '/../partials/customer-header.php';
                     </div>
                 </div>
                     <div class="field vehicle-image-field">
-                        <label for="vehicle-image">Ảnh phương tiện <?= $editingVehicle ? '(tùy chọn khi thay ảnh)' : '(bắt buộc)' ?></label>
-                        <div class="vehicle-upload" id="vehicle-upload">
+                        <span class="vehicle-image-label">Ảnh phương tiện <?= $editingVehicle ? '(tùy chọn khi thay ảnh)' : '(bắt buộc)' ?></span>
+                        <?php
+                        $hasSavedImage = $editingVehicle
+                            && is_string($vehicleFormOld['image_path'] ?? null)
+                            && $vehicleFormOld['image_path'] !== '';
+                        $formImage = $editingVehicle && isset($vehicleFormOld['id'])
+                            ? $resolveVehicleImage($vehicleFormOld)
+                            : url('assets/images/vehicle-placeholder.svg');
+                        ?>
+                        <div class="vehicle-upload" id="vehicle-upload" data-has-image="<?= $hasSavedImage ? '1' : '0' ?>">
                             <div class="vehicle-upload-preview" id="vehicle-image-preview" data-placeholder="<?= e(url('assets/images/vehicle-placeholder.svg')) ?>">
-                                <?php $formImage = $editingVehicle && isset($vehicleFormOld['id']) ? $resolveVehicleImage($vehicleFormOld) : url('assets/images/vehicle-placeholder.svg'); ?>
                                 <img id="vehicle-image-preview-img" src="<?= e($formImage) ?>" alt="<?= $editingVehicle ? 'Ảnh hiện tại của phương tiện' : 'Ảnh xem trước phương tiện' ?>">
+                                <span class="vehicle-upload-badge" id="vehicle-image-badge" hidden>Ảnh mới (chưa lưu)</span>
                             </div>
                             <div class="vehicle-upload-body">
-                                <p class="vehicle-upload-title">Tải ảnh thực tế của xe</p>
-                                <p class="vehicle-upload-copy">Kéo thả ảnh vào đây hoặc chọn từ thiết bị. Ảnh giúp nhận diện phương tiện nhanh hơn trong hồ sơ.</p>
-                                <div class="vehicle-upload-actions">
-                                    <label class="button secondary small" for="vehicle-image">Chọn ảnh</label>
-                                    <button class="button secondary small" type="button" id="vehicle-image-clear" hidden>Gỡ ảnh đã chọn</button>
+                                <div class="vehicle-image-tabs" role="tablist" aria-label="Cách thêm ảnh phương tiện">
+                                    <button type="button" class="vehicle-image-tab is-active" data-image-tab="device" role="tab" aria-selected="true">Thiết bị</button>
+                                    <button type="button" class="vehicle-image-tab" data-image-tab="clipboard" role="tab" aria-selected="false">Clipboard</button>
+                                    <button type="button" class="vehicle-image-tab" data-image-tab="url" role="tab" aria-selected="false">URL</button>
+                                </div>
+                                <div class="vehicle-image-panels">
+                                    <div data-image-panel="device">
+                                        <p class="vehicle-upload-title">Tải ảnh thực tế của xe</p>
+                                        <p class="vehicle-upload-copy">Kéo thả ảnh vào khung bên cạnh hoặc chọn từ thiết bị. Ảnh giúp nhận diện phương tiện nhanh hơn trong hồ sơ.</p>
+                                        <div class="vehicle-upload-actions">
+                                            <label class="button secondary small" for="vehicle-image">Chọn ảnh</label>
+                                            <button class="button secondary small" type="button" id="vehicle-image-clear" hidden>Gỡ ảnh đã chọn</button>
+                                        </div>
+                                    </div>
+                                    <div data-image-panel="clipboard" hidden>
+                                        <p class="vehicle-upload-title">Dán ảnh từ Clipboard</p>
+                                        <p class="vehicle-upload-hint" id="vehicle-image-paste-hint" role="status">Sao chép một ảnh, sau đó nhấn Ctrl + V để dán vào đây.</p>
+                                    </div>
+                                    <div data-image-panel="url" hidden>
+                                        <label for="vehicle-image-url">URL ảnh (HTTPS)</label>
+                                        <input class="vehicle-image-url" id="vehicle-image-url" name="image_url" type="url" inputmode="url" maxlength="2048" placeholder="https://..." autocomplete="off">
+                                        <p class="vehicle-upload-note">Hệ thống tải ảnh từ URL về máy chủ, kiểm tra và lưu thành tệp nội bộ.</p>
+                                    </div>
+                                </div>
+                                <div class="vehicle-upload-footer">
+                                    <button type="button" class="vehicle-image-remove" id="vehicle-image-remove" <?= $hasSavedImage ? '' : 'hidden' ?>>Xóa ảnh hiện tại</button>
+                                    <span class="vehicle-image-status" id="vehicle-image-status" role="status" aria-live="polite"></span>
                                 </div>
                                 <p class="vehicle-upload-note">Định dạng: JPG, JPEG, PNG, WEBP. Dung lượng tối đa 5 MB.</p>
                                 <?php if (isset($vehicleFormErrors['image'])): ?><p class="field-error"><?= e($vehicleFormErrors['image']) ?></p><?php endif; ?>
                             </div>
                         </div>
-                        <input class="vehicle-upload-input" id="vehicle-image" type="file" name="image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" <?= $editingVehicle ? '' : 'required' ?>>
+                        <input type="hidden" name="remove_image" id="vehicle-image-remove-flag" value="0">
+                        <input class="vehicle-upload-input" id="vehicle-image" type="file" name="image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
                     </div>
                 </div>
                 <div class="form-actions">
@@ -296,9 +371,10 @@ require __DIR__ . '/../partials/customer-header.php';
                     </form>
                 </div>
             </div>
-            <div class=""selected-visual"">
-                <img src=""<?= e($resolveVehicleImage($selectedVehicle)) ?>"" alt=""Ảnh phương tiện <?= e($selectedVehicle['brand_name']) ?> <?= e($selectedVehicle['model']) ?>"" onerror=""this.onerror=null;this.src='<?= e(url('assets/images/vehicle-placeholder.svg')) ?>';"">
-            </div>            <div class="selected-facts">
+            <div class="selected-visual">
+                <img src="<?= e($resolveVehicleImage($selectedVehicle)) ?>" alt="Ảnh phương tiện <?= e($selectedVehicle['brand_name']) ?> <?= e($selectedVehicle['model']) ?>" loading="lazy" onerror="this.onerror=null;this.src='<?= e(url('assets/images/vehicle-placeholder.svg')) ?>';">
+            </div>
+            <div class="selected-facts">
                 <div class="fact"><span>Hãng xe</span><strong><?= e($selectedVehicle['brand_name']) ?></strong></div>
                 <div class="fact"><span>Dòng xe</span><strong><?= e($selectedVehicle['model']) ?></strong></div>
                 <div class="fact"><span>Biển số</span><strong><?= e($selectedVehicle['license_plate']) ?></strong></div>
@@ -424,35 +500,229 @@ require __DIR__ . '/../partials/customer-header.php';
 (() => {
     const input = document.getElementById('vehicle-image');
     const preview = document.getElementById('vehicle-image-preview-img');
+    const previewWrap = document.getElementById('vehicle-image-preview');
     const clearBtn = document.getElementById('vehicle-image-clear');
     const drop = document.getElementById('vehicle-upload');
-    if (!input || !preview || !clearBtn || !drop) return;
-    const originalSrc = preview.getAttribute('src') || '';
+    const removeBtn = document.getElementById('vehicle-image-remove');
+    const removeFlag = document.getElementById('vehicle-image-remove-flag');
+    const urlInput = document.getElementById('vehicle-image-url');
+    const badge = document.getElementById('vehicle-image-badge');
+    const status = document.getElementById('vehicle-image-status');
+    const hint = document.getElementById('vehicle-image-paste-hint');
+    const form = document.getElementById('vehicle-main-form');
+    if (!input || !preview || !previewWrap || !clearBtn || !drop || !removeBtn || !removeFlag || !urlInput || !badge || !status) return;
+
+    const placeholder = previewWrap.dataset.placeholder || '';
+    const originalSrc = preview.getAttribute('src') || placeholder;
+    const maxSize = 5 * 1024 * 1024;
     let objectUrl = null;
-    const resetPreview = () => {
-        if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
-        preview.src = originalSrc;
-        clearBtn.hidden = true;
+    let removed = false;
+
+    const setStatus = (message, tone = '') => {
+        status.textContent = message;
+        status.classList.remove('is-error', 'is-success');
+        if (tone !== '') status.classList.add(tone === 'error' ? 'is-error' : 'is-success');
     };
-    const showFile = (file) => {
-        if (!file || !file.type || !file.type.startsWith('image/')) return;
-        if (objectUrl) URL.revokeObjectURL(objectUrl);
+    const selectTab = (name) => {
+        document.querySelectorAll('[data-image-tab]').forEach((tab) => {
+            const active = tab.dataset.imageTab === name;
+            tab.classList.toggle('is-active', active);
+            tab.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        document.querySelectorAll('[data-image-panel]').forEach((panel) => {
+            panel.hidden = panel.dataset.imagePanel !== name;
+        });
+    };
+    const resetRemoveState = () => {
+        removed = false;
+        removeFlag.value = '0';
+        removeBtn.textContent = 'Xóa ảnh hiện tại';
+    };
+    const discardObjectUrl = () => {
+        if (objectUrl) {
+            URL.revokeObjectURL(objectUrl);
+            objectUrl = null;
+        }
+    };
+    const assignFile = (file) => {
+        try {
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            input.files = dt.files;
+            return Boolean(input.files && input.files.length > 0);
+        } catch (error) {
+            return false;
+        }
+    };
+    const applyFile = (file) => {
+        if (!file) return false;
+        if (!file.type || !file.type.startsWith('image/')) {
+            setStatus('Tệp đã chọn không phải là hình ảnh hợp lệ.', 'error');
+            return false;
+        }
+        if (file.size > maxSize) {
+            setStatus('Hình ảnh phải có dung lượng tối đa 5 MB.', 'error');
+            input.value = '';
+            return false;
+        }
+        discardObjectUrl();
         objectUrl = URL.createObjectURL(file);
         preview.src = objectUrl;
+        badge.textContent = 'Ảnh mới (chưa lưu)';
+        badge.hidden = false;
         clearBtn.hidden = false;
+        resetRemoveState();
+        urlInput.value = '';
+        setStatus('Đã chọn ảnh mới. Ảnh sẽ được lưu khi bạn bấm Lưu thay đổi.');
+        return true;
     };
-    input.addEventListener('change', () => showFile(input.files && input.files[0]));
-    clearBtn.addEventListener('click', () => { input.value = ''; resetPreview(); });
-    ['dragenter','dragover'].forEach((evt) => drop.addEventListener(evt, (e) => { e.preventDefault(); drop.classList.add('is-dragover'); }));
-    ['dragleave','drop'].forEach((evt) => drop.addEventListener(evt, (e) => { e.preventDefault(); drop.classList.remove('is-dragover'); }));
+
+    document.querySelectorAll('[data-image-tab]').forEach((tab) => {
+        tab.addEventListener('click', () => selectTab(tab.dataset.imageTab));
+    });
+
+    input.addEventListener('change', () => {
+        const file = input.files && input.files[0];
+        if (file) {
+            applyFile(file);
+            return;
+        }
+        discardObjectUrl();
+        badge.hidden = true;
+        clearBtn.hidden = true;
+        preview.src = removed ? placeholder : originalSrc;
+    });
+
+    clearBtn.addEventListener('click', () => {
+        input.value = '';
+        discardObjectUrl();
+        badge.hidden = true;
+        clearBtn.hidden = true;
+        preview.src = removed ? placeholder : originalSrc;
+        setStatus(removed ? 'Ảnh hiện tại sẽ bị xóa khi bạn bấm Lưu thay đổi.' : '');
+    });
+
+    removeBtn.addEventListener('click', () => {
+        removed = !removed;
+        removeFlag.value = removed ? '1' : '0';
+        removeBtn.textContent = removed ? 'Hoàn tác xóa ảnh' : 'Xóa ảnh hiện tại';
+        if (removed) {
+            discardObjectUrl();
+            input.value = '';
+            urlInput.value = '';
+            clearBtn.hidden = true;
+            badge.hidden = true;
+            preview.src = placeholder;
+            setStatus('Ảnh sẽ bị xóa khi bạn bấm Lưu thay đổi. Hủy chỉnh sửa sẽ giữ nguyên ảnh cũ.');
+        } else {
+            preview.src = originalSrc;
+            setStatus('');
+        }
+    });
+
+    urlInput.addEventListener('input', () => {
+        const value = urlInput.value.trim();
+        if (value === '') {
+            badge.hidden = true;
+            discardObjectUrl();
+            input.value = '';
+            clearBtn.hidden = true;
+            preview.src = removed ? placeholder : originalSrc;
+            setStatus('');
+            return;
+        }
+        discardObjectUrl();
+        input.value = '';
+        clearBtn.hidden = true;
+        resetRemoveState();
+        preview.src = value;
+        badge.textContent = 'Ảnh từ URL (chưa lưu)';
+        badge.hidden = false;
+        setStatus('Ảnh sẽ được tải và kiểm tra từ URL khi bạn bấm Lưu thay đổi.');
+    });
+
+    preview.addEventListener('error', () => {
+        if (preview.getAttribute('src') !== placeholder) {
+            preview.src = placeholder;
+        }
+    });
+
+    ['dragenter', 'dragover'].forEach((evt) => drop.addEventListener(evt, (e) => {
+        e.preventDefault();
+        drop.classList.add('is-dragover');
+    }));
+    ['dragleave', 'drop'].forEach((evt) => drop.addEventListener(evt, (e) => {
+        e.preventDefault();
+        drop.classList.remove('is-dragover');
+    }));
     drop.addEventListener('drop', (e) => {
         const file = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files[0] : null;
         if (!file) return;
-        const dt = new DataTransfer();
-        dt.items.add(file);
-        input.files = dt.files;
-        showFile(file);
+        if (!assignFile(file)) {
+            setStatus('Trình duyệt không hỗ trợ thêm ảnh này, vui lòng chọn ảnh từ thiết bị.', 'error');
+            return;
+        }
+        applyFile(file);
     });
+
+    document.addEventListener('paste', (event) => {
+        const clipboard = event.clipboardData;
+        if (!clipboard) return;
+        let file = null;
+        if (clipboard.items) {
+            for (const item of clipboard.items) {
+                if (item.kind === 'file' && typeof item.type === 'string' && item.type.startsWith('image/')) {
+                    file = item.getAsFile();
+                    if (file) break;
+                }
+            }
+        }
+        if (!file && clipboard.files && clipboard.files.length) {
+            for (const candidate of clipboard.files) {
+                if (candidate.type && candidate.type.startsWith('image/')) {
+                    file = candidate;
+                    break;
+                }
+            }
+        }
+        if (!file) {
+            if (drop.contains(event.target)) {
+                setStatus('Clipboard không chứa hình ảnh. Hãy sao chép một ảnh rồi thử lại.', 'error');
+            }
+            return;
+        }
+        event.preventDefault();
+        if (!assignFile(file)) {
+            try {
+                if (clipboard.files && clipboard.files.length) {
+                    input.files = clipboard.files;
+                }
+            } catch (error) {
+                // Ignore: handled by the check below.
+            }
+        }
+        if (!input.files || input.files.length === 0) {
+            setStatus('Trình duyệt không hỗ trợ dán ảnh. Vui lòng chọn ảnh từ thiết bị.', 'error');
+            return;
+        }
+        applyFile(file);
+        selectTab('clipboard');
+        if (hint) {
+            hint.textContent = 'Đã dán ảnh từ clipboard. Ảnh sẽ được lưu khi bạn bấm Lưu thay đổi.';
+        }
+    });
+
+    if (form) {
+        form.addEventListener('submit', () => {
+            const hasFile = Boolean(input.files && input.files.length > 0);
+            const hasUrl = urlInput.value.trim() !== '';
+            if (hasFile) {
+                setStatus('Đang xử lý ảnh tải lên...');
+            } else if (hasUrl && !removed) {
+                setStatus('Đang tải ảnh từ URL...');
+            }
+        });
+    }
 })();
 </script>
 <?php endif; ?>
