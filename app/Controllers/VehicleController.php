@@ -97,7 +97,7 @@ final class VehicleController extends Controller
 
         $images = new VehicleImageStorage();
         try {
-            $imagePath = $images->store($request);
+            $imagePath = $this->resolveNewImage($request, $images);
         } catch (\InvalidArgumentException $exception) {
             return $this->dashboardForm('create', null, ['image' => $exception->getMessage()], $data['old'], 422);
         }
@@ -161,16 +161,40 @@ final class VehicleController extends Controller
 
         $data = (new VehicleFormValidator($pdo))->validate($request);
         if (isset($data['errors'])) {
-            return $this->dashboardForm('edit', $vehicleId, $data['errors'], $data['old'], 422);
+            return $this->dashboardForm(
+                'edit',
+                $vehicleId,
+                $data['errors'],
+                $this->withExistingImage($data['old'], $existing),
+                422
+            );
         }
 
         $images = new VehicleImageStorage();
         try {
-            $newImagePath = $images->store($request);
+            $newImagePath = $this->resolveNewImage($request, $images);
         } catch (\InvalidArgumentException $exception) {
-            return $this->dashboardForm('edit', $vehicleId, ['image' => $exception->getMessage()], $data['old'], 422);
+            return $this->dashboardForm(
+                'edit',
+                $vehicleId,
+                ['image' => $exception->getMessage()],
+                $this->withExistingImage($data['old'], $existing),
+                422
+            );
         }
-        $data['vehicle']['image_path'] = $newImagePath ?? $existing['image_path'];
+
+        $removingImage = $newImagePath === null && $request->input('remove_image') === '1';
+        if ($newImagePath !== null) {
+            // REPLACE: a validated new image wins over a simultaneous remove request.
+            $imagePath = $newImagePath;
+        } elseif ($removingImage) {
+            // REMOVE: no new upload, explicit removal requested.
+            $imagePath = null;
+        } else {
+            // KEEP: no new upload, keep the stored image.
+            $imagePath = $existing['image_path'];
+        }
+        $data['vehicle']['image_path'] = $imagePath;
 
         try {
             $model->updateForCustomer($vehicleId, $this->customerId(), $data['vehicle']);
@@ -181,7 +205,7 @@ final class VehicleController extends Controller
                     'edit',
                     $vehicleId,
                     ['license_plate' => 'Biển số xe đã được đăng ký cho một xe khác.'],
-                    $data['old'],
+                    $this->withExistingImage($data['old'], $existing),
                     422
                 );
             }
@@ -193,13 +217,15 @@ final class VehicleController extends Controller
         }
 
         $message = 'Đã cập nhật thông tin xe.';
-        if (
-            $newImagePath !== null
-            && $existing['image_path'] !== $newImagePath
-            && !$images->deleteIfUnused($pdo, $existing['image_path'])
-        ) {
-            error_log('Unable to remove replaced customer vehicle image: ' . (string) $existing['image_path']);
-            $message .= ' Tuy nhiên, chưa thể dọn ảnh cũ.';
+        $oldImagePath = is_string($existing['image_path']) && $existing['image_path'] !== ''
+            ? $existing['image_path']
+            : null;
+        if ($oldImagePath !== null && $oldImagePath !== $imagePath) {
+            // Delete the old file only after the database update has succeeded.
+            if (!$images->deleteIfUnused($pdo, $oldImagePath)) {
+                error_log('Unable to remove replaced customer vehicle image: ' . $oldImagePath);
+                $message .= ' Tuy nhiên, chưa thể dọn ảnh cũ.';
+            }
         }
 
         flash('success', $message);
@@ -313,6 +339,37 @@ final class VehicleController extends Controller
     private function customerId(): int
     {
         return (int) $_SESSION['user_id'];
+    }
+
+    /**
+     * Resolve a pending image from an uploaded file (device or clipboard) or an image URL.
+     */
+    private function resolveNewImage(Request $request, VehicleImageStorage $images): ?string
+    {
+        $uploaded = $images->store($request, true);
+        if ($uploaded !== null) {
+            return $uploaded;
+        }
+
+        $urlInput = $request->input('image_url');
+        $url = is_string($urlInput) ? trim($urlInput) : '';
+
+        return $url === '' ? null : $images->storeFromUrl($url);
+    }
+
+    /**
+     * Keep the stored image visible when the edit form is re-rendered after an error.
+     *
+     * @param array<string, mixed> $old
+     * @param array<string, mixed> $existing
+     * @return array<string, mixed>
+     */
+    private function withExistingImage(array $old, array $existing): array
+    {
+        $old['id'] = (int) ($existing['id'] ?? 0);
+        $old['image_path'] = $existing['image_path'] ?? null;
+
+        return $old;
     }
 
     private function cleanupImage(\PDO $pdo, VehicleImageStorage $images, ?string $path): void
