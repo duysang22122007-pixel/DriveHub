@@ -28,6 +28,16 @@ final class MaintenanceTicket
         'skipped' => 'Bỏ qua',
     ];
 
+    private const STATUS_TRANSITIONS = [
+        'received' => ['diagnosing', 'cancelled'],
+        'diagnosing' => ['in_progress', 'waiting_parts', 'cancelled'],
+        'in_progress' => ['waiting_parts', 'quality_check', 'cancelled'],
+        'waiting_parts' => ['in_progress', 'cancelled'],
+        'quality_check' => ['completed', 'cancelled'],
+        'completed' => [],
+        'cancelled' => [],
+    ];
+
     public function __construct(private readonly PDO $pdo)
     {
     }
@@ -230,6 +240,9 @@ final class MaintenanceTicket
             if (!$appointment) {
                 throw new InvalidArgumentException('Không tìm thấy lịch hẹn tương ứng.');
             }
+            if (!in_array((string) $appointment['status'], ['confirmed', 'checked_in'], true)) {
+                throw new InvalidArgumentException('Chỉ có thể lập phiếu cho lịch hẹn đã xác nhận hoặc đã tiếp nhận.');
+            }
 
             // Kiểm tra xem lịch hẹn đã có phiếu sửa chữa chưa
             $checkStmt = $this->pdo->prepare(
@@ -397,6 +410,9 @@ final class MaintenanceTicket
                 $this->pdo->rollBack();
 
                 return true;
+            }
+            if (!in_array($newStatus, self::STATUS_TRANSITIONS[$oldStatus] ?? [], true)) {
+                throw new InvalidArgumentException('Không thể chuyển tiến trình sửa chữa từ trạng thái hiện tại sang trạng thái đã chọn.');
             }
 
             // Chuẩn bị cập nhật ticket
