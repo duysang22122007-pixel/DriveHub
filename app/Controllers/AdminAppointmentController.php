@@ -200,12 +200,14 @@ final class AdminAppointmentController extends Controller
         }
 
         try {
+            $ticketCreated = false;
             $updated = (new Appointment(Database::connection($this->databaseConfig)))
                 ->updateStatusByAdmin(
                     $appointmentId,
                     $status,
                     in_array($status, ['rejected', 'cancelled'], true) ? trim($reason) : null,
-                    (int) $_SESSION['user_id']
+                    (int) $_SESSION['user_id'],
+                    $ticketCreated
                 );
             if (!$updated) {
                 flash('error', 'Không tìm thấy lịch hẹn cần cập nhật.');
@@ -213,12 +215,14 @@ final class AdminAppointmentController extends Controller
                 return Response::redirect(url('admin/appointments'));
             }
 
-            flash(
-                'success',
-                $status === 'confirmed'
-                    ? 'Lịch hẹn đã được xác nhận và trạng thái khách hàng đã đồng bộ.'
-                    : 'Trạng thái lịch hẹn đã được cập nhật.'
-            );
+            $successMessage = match ($status) {
+                'confirmed' => 'Lịch hẹn đã được xác nhận và trạng thái khách hàng đã đồng bộ.',
+                'checked_in' => $ticketCreated
+                    ? 'Đã tiếp nhận xe và tạo phiếu sửa chữa thành công.'
+                    : 'Đã tiếp nhận xe; phiếu sửa chữa hiện có đã được liên kết với lịch hẹn.',
+                default => 'Trạng thái lịch hẹn đã được cập nhật.',
+            };
+            flash('success', $successMessage);
         } catch (InvalidArgumentException $exception) {
             flash('error', $exception->getMessage());
         } catch (PDOException $exception) {

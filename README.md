@@ -74,7 +74,7 @@ Customers can request cancellation from an eligible appointment detail page. The
 
 The customer-facing site, account pages, and authentication pages share the responsive header in `app/Views/partials/customer-header.php`; its account actions are selected from the signed-in role and name.
 
-Repair-ticket and payment updates are available through the existing Admin ticket workflows. Customer progress on `/profile` is read from the current maintenance-ticket status and recorded history; the customer view does not invent future stages.
+When Admin changes a confirmed appointment to `checked_in`, the appointment and its maintenance ticket are saved in one transaction. Each appointment is protected by a unique ticket constraint; an existing ticket is reused rather than duplicated. Customers can follow ticket progress, repair items, and confirmed costs from the existing appointment and repairs pages. Invoices and payments remain in the existing Admin ticket workflows and are not created during check-in.
 
 ## Laragon setup
 

@@ -224,13 +224,19 @@ final class MaintenanceTicket
         $useSubmittedItems = !empty($data['use_submitted_items']);
         $submittedItems = is_array($data['items'] ?? null) ? $data['items'] : [];
 
-        $this->pdo->beginTransaction();
+        $ownsTransaction = !$this->pdo->inTransaction();
+        if ($ownsTransaction) {
+            $this->pdo->beginTransaction();
+        }
+
         try {
             // 1. Kiểm tra lịch hẹn tồn tại
             $appStmt = $this->pdo->prepare(
-                'SELECT a.id, a.vehicle_id, a.status, a.note, v.current_mileage
+                'SELECT a.id, a.user_id, a.vehicle_id, a.status, a.note,
+                        v.user_id AS vehicle_owner_id, v.current_mileage
                  FROM appointments AS a
                  INNER JOIN vehicles AS v ON v.id = a.vehicle_id
+                 INNER JOIN users AS u ON u.id = a.user_id
                  WHERE a.id = :id
                  LIMIT 1 FOR UPDATE'
             );
@@ -239,6 +245,9 @@ final class MaintenanceTicket
 
             if (!$appointment) {
                 throw new InvalidArgumentException('Không tìm thấy lịch hẹn tương ứng.');
+            }
+            if ((int) $appointment['user_id'] !== (int) $appointment['vehicle_owner_id']) {
+                throw new InvalidArgumentException('Xe không thuộc khách hàng đã đặt lịch hẹn.');
             }
             if (!in_array((string) $appointment['status'], ['confirmed', 'checked_in'], true)) {
                 throw new InvalidArgumentException('Chỉ có thể lập phiếu cho lịch hẹn đã xác nhận hoặc đã tiếp nhận.');
@@ -367,11 +376,16 @@ final class MaintenanceTicket
                 'description' => $historyDescription,
             ]);
 
-            $this->pdo->commit();
+            if ($ownsTransaction) {
+                $this->pdo->commit();
+            }
 
             return $ticketId;
         } catch (Throwable $e) {
-            $this->pdo->rollBack();
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+
             throw $e;
         }
     }
