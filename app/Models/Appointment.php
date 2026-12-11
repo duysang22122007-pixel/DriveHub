@@ -141,8 +141,10 @@ final class Appointment
         int $appointmentId,
         string $status,
         ?string $reason,
-        int $adminId
+        int $adminId,
+        ?bool &$ticketCreated = null
     ): bool {
+        $ticketCreated = false;
         if (
             $appointmentId < 1
             || $adminId < 1
@@ -167,7 +169,10 @@ final class Appointment
         $this->pdo->beginTransaction();
         try {
             $select = $this->pdo->prepare(
-                'SELECT status, user_id, appointment_code FROM appointments WHERE id = :id LIMIT 1 FOR UPDATE'
+                'SELECT status, user_id, vehicle_id, appointment_code, note
+                 FROM appointments
+                 WHERE id = :id
+                 LIMIT 1 FOR UPDATE'
             );
             $select->execute(['id' => $appointmentId]);
             $currentRow = $select->fetch();
@@ -179,8 +184,49 @@ final class Appointment
             $currentStatus = (string) $currentRow['status'];
             $customerId = (int) $currentRow['user_id'];
             $appointmentCode = (string) $currentRow['appointment_code'];
+            $vehicleId = (int) $currentRow['vehicle_id'];
             if (!in_array($status, self::adminTransitionsFrom($currentStatus), true)) {
                 throw new InvalidArgumentException('Không thể chuyển lịch hẹn từ trạng thái hiện tại sang trạng thái đã chọn.');
+            }
+
+            $existingTicket = null;
+            $vehicleMileage = 0;
+            if ($status === 'checked_in') {
+                $identity = $this->pdo->prepare(
+                    'SELECT u.id AS customer_id, v.id AS vehicle_id, v.user_id AS vehicle_owner_id,
+                            v.current_mileage
+                     FROM users AS u
+                     INNER JOIN vehicles AS v ON v.id = :vehicle_id
+                     WHERE u.id = :customer_id
+                     LIMIT 1 FOR UPDATE'
+                );
+                $identity->execute([
+                    'vehicle_id' => $vehicleId,
+                    'customer_id' => $customerId,
+                ]);
+                $customerVehicle = $identity->fetch();
+                if (
+                    $customerVehicle === false
+                    || (int) $customerVehicle['vehicle_owner_id'] !== $customerId
+                ) {
+                    throw new InvalidArgumentException('Lịch hẹn thiếu thông tin khách hàng hoặc xe hợp lệ; không thể tiếp nhận.');
+                }
+                $vehicleMileage = (int) $customerVehicle['current_mileage'];
+
+                $ticket = $this->pdo->prepare(
+                    'SELECT id, ticket_code, vehicle_id
+                     FROM maintenance_tickets
+                     WHERE appointment_id = :appointment_id
+                     LIMIT 1 FOR UPDATE'
+                );
+                $ticket->execute(['appointment_id' => $appointmentId]);
+                $existingTicket = $ticket->fetch();
+                if (
+                    $existingTicket !== false
+                    && (int) $existingTicket['vehicle_id'] !== $vehicleId
+                ) {
+                    throw new InvalidArgumentException('Phiếu sửa chữa hiện có không liên kết đúng với xe của lịch hẹn.');
+                }
             }
 
             if ($status === 'completed') {
@@ -241,6 +287,16 @@ final class Appointment
                 $this->pdo->rollBack();
 
                 return false;
+            }
+
+            if ($status === 'checked_in' && $existingTicket === false) {
+                (new MaintenanceTicket($this->pdo))->createTicket([
+                    'appointment_id' => $appointmentId,
+                    'admin_id' => $adminId,
+                    'mileage' => $vehicleMileage,
+                    'initial_condition' => $currentRow['note'],
+                ]);
+                $ticketCreated = true;
             }
 
             $this->createStatusNotification($appointmentId, $customerId, $appointmentCode, $status);
