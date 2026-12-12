@@ -43,8 +43,8 @@ $isPayable = $paymentInvoiceId !== null && $paymentAmount > 0;
         <label id="opt-bank" style="display:flex;align-items:flex-start;gap:10px;padding:14px;border:2px solid #dce5ee;border-radius:12px;background:#fff;cursor:pointer">
             <input type="radio" name="payment_method" value="bank_transfer" style="margin-top:3px;width:18px;height:18px;accent-color:#2563eb">
             <div>
-                <strong style="color:#123b5d;display:block">2. Thanh toán tài khoản (Mã QR)</strong>
-                <small style="color:#667788;line-height:1.45">Quét mã QR chuyển khoản tới tài khoản ngân hàng mẫu của AutoCare Hub.</small>
+                <strong style="color:#123b5d;display:block">2. Thanh toán online (Thẻ quốc tế)</strong>
+                <small style="color:#667788;line-height:1.45">Nhập thông tin thanh toán và thẻ (Visa, Mastercard, Amex, Discover) để thanh toán trực tuyến.</small>
             </div>
         </label>
     </div>
@@ -61,85 +61,63 @@ $isPayable = $paymentInvoiceId !== null && $paymentAmount > 0;
         <?php endif; ?>
     </div>
 
-    <div id="panel-bank" hidden style="margin-top:14px;padding:16px;border:1px solid #dce5ee;border-radius:12px;background:#fff">
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;align-items:center">
-            <div style="display:grid;place-items:center;padding:12px;border:1px solid #e3eaf1;border-radius:12px;background:#fff">
-                <svg viewBox="0 0 180 180" width="176" height="176" role="img" aria-label="Mã QR thanh toán mẫu AutoCare Hub" style="display:block">
-                    <rect width="180" height="180" fill="#ffffff"/>
-                    <rect x="10" y="10" width="46" height="46" fill="#0b2740"/>
-                    <rect x="16" y="16" width="34" height="34" fill="#ffffff"/>
-                    <rect x="22" y="22" width="22" height="22" fill="#0b2740"/>
-                    <rect x="124" y="10" width="46" height="46" fill="#0b2740"/>
-                    <rect x="130" y="16" width="34" height="34" fill="#ffffff"/>
-                    <rect x="136" y="22" width="22" height="22" fill="#0b2740"/>
-                    <rect x="10" y="124" width="46" height="46" fill="#0b2740"/>
-                    <rect x="16" y="130" width="34" height="34" fill="#ffffff"/>
-                    <rect x="22" y="136" width="22" height="22" fill="#0b2740"/>
-                    <rect x="66" y="12" width="8" height="8" fill="#0b2740"/>
-                    <rect x="82" y="12" width="16" height="8" fill="#0b2740"/>
-                    <rect x="106" y="12" width="8" height="8" fill="#0b2740"/>
-                    <rect x="66" y="28" width="16" height="8" fill="#0b2740"/>
-                    <rect x="90" y="28" width="8" height="8" fill="#0b2740"/>
-                    <rect x="106" y="28" width="10" height="16" fill="#0b2740"/>
-                    <rect x="66" y="44" width="8" height="12" fill="#0b2740"/>
-                    <rect x="82" y="44" width="16" height="8" fill="#0b2740"/>
-                    <rect x="12" y="66" width="16" height="8" fill="#0b2740"/>
-                    <rect x="36" y="66" width="8" height="16" fill="#0b2740"/>
-                    <rect x="52" y="66" width="14" height="8" fill="#0b2740"/>
-                    <rect x="74" y="66" width="32" height="32" rx="6" fill="#2563eb"/>
-                    <text x="90" y="87" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="800" font-family="Arial,sans-serif">AH</text>
-                    <rect x="114" y="66" width="16" height="8" fill="#0b2740"/>
-                    <rect x="138" y="66" width="8" height="16" fill="#0b2740"/>
-                    <rect x="154" y="66" width="16" height="8" fill="#0b2740"/>
-                    <rect x="12" y="82" width="8" height="16" fill="#0b2740"/>
-                    <rect x="28" y="90" width="16" height="8" fill="#0b2740"/>
-                    <rect x="52" y="82" width="14" height="16" fill="#0b2740"/>
-                    <rect x="114" y="82" width="8" height="24" fill="#0b2740"/>
-                    <rect x="130" y="90" width="24" height="8" fill="#0b2740"/>
-                    <rect x="162" y="82" width="8" height="16" fill="#0b2740"/>
-                    <rect x="12" y="106" width="24" height="8" fill="#0b2740"/>
-                    <rect x="44" y="106" width="22" height="8" fill="#0b2740"/>
-                    <rect x="74" y="106" width="16" height="8" fill="#0b2740"/>
-                    <rect x="98" y="106" width="8" height="16" fill="#0b2740"/>
-                    <rect x="130" y="106" width="16" height="16" fill="#0b2740"/>
-                    <rect x="154" y="106" width="16" height="8" fill="#0b2740"/>
-                    <rect x="66" y="124" width="16" height="8" fill="#0b2740"/>
-                    <rect x="90" y="124" width="16" height="16" fill="#0b2740"/>
-                    <rect x="114" y="124" width="16" height="8" fill="#0b2740"/>
-                    <rect x="138" y="124" width="8" height="24" fill="#0b2740"/>
-                    <rect x="154" y="124" width="16" height="16" fill="#0b2740"/>
-                    <rect x="66" y="140" width="8" height="24" fill="#0b2740"/>
-                    <rect x="82" y="148" width="24" height="8" fill="#0b2740"/>
-                    <rect x="114" y="140" width="16" height="16" fill="#0b2740"/>
-                    <rect x="146" y="154" width="24" height="16" fill="#0b2740"/>
-                    <rect x="82" y="162" width="16" height="8" fill="#0b2740"/>
-                    <rect x="106" y="162" width="24" height="8" fill="#0b2740"/>
-                </svg>
-                <small style="margin-top:8px;color:#526678;font-size:.76rem;font-weight:700">Mã QR Website (Mẫu)</small>
+    <div id="panel-bank" hidden style="margin-top:14px;padding:20px;border:1px solid #dce5ee;border-radius:12px;background:#fff;max-width:560px">
+        <h4 style="margin:0 0 14px;color:#111827;font-size:1.05rem;font-weight:700">Thông tin thanh toán</h4>
+        <div style="display:grid;gap:12px">
+            <div>
+                <label for="billing_name" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Họ và tên</label>
+                <input type="text" id="billing_name" name="billing_name" placeholder="Nguyễn Văn A" autocomplete="name" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;background:#f3f4f6;font-size:.92rem;color:#111827">
             </div>
-            <div style="display:grid;gap:8px;font-size:.9rem;color:#253f55">
-                <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed #e7edf3"><span>Ngân hàng</span><strong>Vietcombank (Tài khoản mẫu)</strong></div>
-                <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed #e7edf3"><span>Số tài khoản</span><strong>1029384756</strong></div>
-                <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed #e7edf3"><span>Chủ tài khoản</span><strong>AUTOCARE HUB GARAGE</strong></div>
-                <?php if ($paymentAmount > 0): ?>
-                    <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed #e7edf3"><span>Số tiền<?= $isPayable ? '' : ' (tham khảo)' ?></span><strong style="color:#b42318"><?= number_format($paymentAmount, 0, ',', '.') ?> ₫</strong></div>
-                <?php endif; ?>
-                <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0">
-                    <span>Nội dung CK</span>
-                    <span>
-                        <strong id="transfer-note-text"><?= e($paymentReference) ?></strong>
-                        <button type="button" id="copy-note-btn" style="margin-left:6px;padding:2px 8px;border:1px solid #cbd6e1;border-radius:6px;background:#f8fafc;color:#123b5d;font-size:.75rem;font-weight:700;cursor:pointer">Sao chép</button>
-                    </span>
-                </div>
-                <?php if ($isPayable): ?>
-                    <div style="margin-top:8px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-                        <button class="button" type="submit">Tôi đã chuyển khoản (Xác nhận)</button>
-                        <small style="color:#667788">Hệ thống mẫu sẽ ghi nhận giao dịch chuyển khoản ngay.</small>
+
+            <div>
+                <label for="billing_address" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Dòng địa chỉ 1</label>
+                <input type="text" id="billing_address" name="billing_address" placeholder="Số nhà, tên đường, phường/xã..." autocomplete="street-address" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;background:#f3f4f6;font-size:.92rem;color:#111827">
+            </div>
+        </div>
+
+        <h4 style="margin:20px 0 12px;color:#111827;font-size:1.05rem;font-weight:700">Phương thức thanh toán</h4>
+        <div style="display:grid;gap:12px">
+            <div>
+                <label for="card_number" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Số thẻ</label>
+                <div style="position:relative;display:flex;align-items:center">
+                    <input type="text" id="card_number" name="card_number" inputmode="numeric" maxlength="19" placeholder="1234 1234 1234 1234" autocomplete="cc-number" style="width:100%;box-sizing:border-box;padding:10px 150px 10px 12px;border:1px solid #e5e7eb;border-radius:8px;background:#f3f4f6;font-size:.92rem;color:#111827">
+                    <div style="position:absolute;right:10px;display:flex;gap:4px;pointer-events:none">
+                        <span style="padding:2px 5px;border-radius:3px;background:#1a1f71;color:#fff;font-size:.62rem;font-weight:800;letter-spacing:.3px">VISA</span>
+                        <span style="padding:2px 5px;border-radius:3px;background:#eb001b;color:#fff;font-size:.62rem;font-weight:800">MC</span>
+                        <span style="padding:2px 5px;border-radius:3px;background:#2e77bc;color:#fff;font-size:.62rem;font-weight:800">AMEX</span>
+                        <span style="padding:2px 5px;border-radius:3px;background:#ff6000;color:#fff;font-size:.62rem;font-weight:800">DISC</span>
                     </div>
-                <?php else: ?>
-                    <small style="color:#667788;margin-top:4px">Khi gara lập hóa đơn chính thức, nút xác nhận thanh toán sẽ xuất hiện tại đây hoặc trong mục Hóa đơn.</small>
-                <?php endif; ?>
+                </div>
             </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div>
+                    <label for="card_expiry" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Ngày hết hạn</label>
+                    <input type="text" id="card_expiry" name="card_expiry" inputmode="numeric" maxlength="7" placeholder="MM / YY" autocomplete="cc-exp" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;background:#f3f4f6;font-size:.92rem;color:#111827">
+                </div>
+                <div>
+                    <label for="card_cvc" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Mã bảo mật</label>
+                    <input type="text" id="card_cvc" name="card_cvc" inputmode="numeric" maxlength="4" placeholder="CVC" autocomplete="cc-csc" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;background:#f3f4f6;font-size:.92rem;color:#111827">
+                </div>
+            </div>
+
+            <label style="display:flex;align-items:center;gap:8px;font-size:.86rem;color:#374151;cursor:pointer;margin-top:2px">
+                <input type="checkbox" name="save_payment_info" value="1" style="width:16px;height:16px;accent-color:#2563eb">
+                <span>Lưu thông tin thanh toán cho các giao dịch mua về sau</span>
+            </label>
+
+            <?php if ($isPayable): ?>
+                <div style="margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                    <button class="button" type="submit">Thanh toán online (<?= number_format($paymentAmount, 0, ',', '.') ?> ₫)</button>
+                    <button type="button" id="close-online-panel-btn" style="padding:10px 16px;border:1px solid #cbd6e1;border-radius:8px;background:#f8fafc;color:#123b5d;font-weight:600;cursor:pointer">Lưu &amp; Đóng</button>
+                    <small style="color:#667788">Hệ thống thanh toán mẫu sẽ ghi nhận giao dịch ngay.</small>
+                </div>
+            <?php else: ?>
+                <div style="margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                    <button type="button" id="close-online-panel-btn" class="button">Lưu</button>
+                    <small style="color:#667788">Khi gara lập hóa đơn chính thức, nút xác nhận thanh toán online sẽ xuất hiện tại đây hoặc trong mục Hóa đơn.</small>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -153,9 +131,11 @@ $isPayable = $paymentInvoiceId !== null && $paymentAmount > 0;
         var optBank = document.getElementById('opt-bank');
         var panelCash = document.getElementById('panel-cash');
         var panelBank = document.getElementById('panel-bank');
-        var copyBtn = document.getElementById('copy-note-btn');
-        var noteEl = document.getElementById('transfer-note-text');
         var radios = document.querySelectorAll('#payment-section input[name="payment_method"]');
+        var requiredOnlineFields = ['billing_name', 'card_number', 'card_expiry', 'card_cvc'];
+        var cardNumberInput = document.getElementById('card_number');
+        var cardExpiryInput = document.getElementById('card_expiry');
+        var cardCvcInput = document.getElementById('card_cvc');
 
         function syncPanels() {
             var selected = document.querySelector('#payment-section input[name="payment_method"]:checked');
@@ -170,20 +150,43 @@ $isPayable = $paymentInvoiceId !== null && $paymentAmount > 0;
             }
             if (panelCash) panelCash.hidden = isBank;
             if (panelBank) panelBank.hidden = !isBank;
+
+            requiredOnlineFields.forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el) {
+                    el.required = !!isBank;
+                }
+            });
         }
 
         radios.forEach(function (radio) {
             radio.addEventListener('change', syncPanels);
         });
 
-        if (copyBtn && noteEl && navigator.clipboard) {
-            copyBtn.addEventListener('click', function () {
-                navigator.clipboard.writeText(noteEl.textContent.trim()).then(function () {
-                    copyBtn.textContent = 'Đã chép';
-                    window.setTimeout(function () {
-                        copyBtn.textContent = 'Sao chép';
-                    }, 1500);
-                });
+        if (cardNumberInput) {
+            cardNumberInput.addEventListener('input', function () {
+                var digits = cardNumberInput.value.replace(/\D/g, '').slice(0, 16);
+                cardNumberInput.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+            });
+        }
+
+        if (cardExpiryInput) {
+            cardExpiryInput.addEventListener('input', function () {
+                var digits = cardExpiryInput.value.replace(/\D/g, '').slice(0, 4);
+                cardExpiryInput.value = digits.length > 2 ? digits.slice(0, 2) + ' / ' + digits.slice(2) : digits;
+            });
+        }
+
+        if (cardCvcInput) {
+            cardCvcInput.addEventListener('input', function () {
+                cardCvcInput.value = cardCvcInput.value.replace(/\D/g, '').slice(0, 4);
+            });
+        }
+
+        var closeOnlinePanelBtn = document.getElementById('close-online-panel-btn');
+        if (closeOnlinePanelBtn && panelBank) {
+            closeOnlinePanelBtn.addEventListener('click', function () {
+                panelBank.hidden = true;
             });
         }
 

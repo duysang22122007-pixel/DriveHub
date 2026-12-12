@@ -141,7 +141,18 @@ final class CustomerInvoiceController extends Controller
                 );
                 flash('success', 'Đã ghi nhận yêu cầu thanh toán tiền mặt tại gara. Vui lòng thanh toán tại quầy thu ngân.');
             } else {
-                $txCode = 'QR-' . $invoice['invoice_code'] . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
+                $billingName = trim((string) $request->input('billing_name', ''));
+                $cardNumber = preg_replace('/\s+/', '', (string) $request->input('card_number', ''));
+                $cardExpiry = trim((string) $request->input('card_expiry', ''));
+                $cardCvc = trim((string) $request->input('card_cvc', ''));
+
+                if ($billingName === '' || $cardNumber === '' || strlen($cardNumber) < 12 || $cardExpiry === '' || $cardCvc === '') {
+                    flash('error', 'Vui lòng nhập đầy đủ thông tin thanh toán online (Họ tên, Số thẻ, Ngày hết hạn và Mã bảo mật).');
+
+                    return Response::redirect(url('invoices/' . $invoiceId));
+                }
+
+                $txCode = 'ONLINE-' . $invoice['invoice_code'] . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
                 $invoiceModel->recordPayment(
                     (int) $invoice['ticket_id'],
                     'bank_transfer',
@@ -149,7 +160,7 @@ final class CustomerInvoiceController extends Controller
                     $txCode,
                     'success'
                 );
-                flash('success', 'Thanh toán chuyển khoản qua mã QR thành công! Hóa đơn đã được cập nhật.');
+                flash('success', 'Thanh toán online thành công! Hóa đơn đã được cập nhật.');
             }
         } catch (\InvalidArgumentException $exception) {
             flash('error', $exception->getMessage());

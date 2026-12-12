@@ -191,7 +191,41 @@ require __DIR__ . '/../../partials/customer-header.php';
                         <div class="summary-row"><dt>Ghi chú</dt><dd id="summary-notes">Chưa có ghi chú</dd></div>
                     </dl>
                     <div class="summary-total">Tổng khởi điểm tham khảo <span id="summary-total">—</span></div>
-                    <p class="summary-note">Giá và thời gian chưa phải báo giá hoặc xác nhận lịch cuối cùng. Gara sẽ liên hệ bạn theo thông tin tài khoản.</p>
+
+                    <div style="margin-top:16px;padding:16px;border:1px solid #d5e3f3;border-radius:12px;background:#f8fbff">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
+                            <strong style="color:#123b5d;font-size:1rem">Đặt cọc giữ lịch hẹn (Pre-booking Deposit)</strong>
+                            <span style="padding:3px 9px;border-radius:999px;background:#e0ecff;color:#1d4ed8;font-size:.75rem;font-weight:700">Giữ chỗ ưu tiên</span>
+                        </div>
+                        <div style="display:grid;gap:6px;font-size:.9rem;color:#253f55;padding:10px 12px;border-radius:8px;background:#fff;border:1px solid #e5edf5">
+                            <div style="display:flex;justify-content:space-between"><span>Phí dịch vụ dự kiến</span><strong>Khảo sát tại gara</strong></div>
+                            <div style="display:flex;justify-content:space-between"><span>Tiền đặt cọc giữ lịch</span><strong style="color:#b42318">100.000 ₫</strong></div>
+                            <small style="color:#667788">(Sẽ được trừ trực tiếp vào hóa đơn sửa chữa)</small>
+                        </div>
+                        <div style="margin-top:12px">
+                            <span style="display:block;font-size:.86rem;font-weight:600;color:#123b5d;margin-bottom:8px">Phương thức thanh toán nhanh</span>
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
+                                <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #cbd6e1;border-radius:8px;background:#fff;cursor:pointer;font-size:.88rem;font-weight:600;color:#123b5d">
+                                    <input type="radio" name="deposit_method" value="vnpay" checked style="accent-color:#2563eb">
+                                    <span>VNPay QR</span>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #cbd6e1;border-radius:8px;background:#fff;cursor:pointer;font-size:.88rem;font-weight:600;color:#123b5d">
+                                    <input type="radio" name="deposit_method" value="momo" style="accent-color:#2563eb">
+                                    <span>MoMo</span>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #cbd6e1;border-radius:8px;background:#fff;cursor:pointer;font-size:.88rem;font-weight:600;color:#123b5d">
+                                    <input type="radio" name="deposit_method" value="garage" style="accent-color:#2563eb">
+                                    <span>Tại gara</span>
+                                </label>
+                            </div>
+                        </div>
+                        <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:.85rem;color:#334155;cursor:pointer">
+                            <input type="checkbox" name="deposit_policy_agreed" value="1" required style="width:16px;height:16px;accent-color:#2563eb">
+                            <span>Tôi đồng ý với chính sách hoàn/hủy lịch trước 2 tiếng.</span>
+                        </label>
+                    </div>
+
+                    <p class="summary-note" style="margin-top:14px">Giá và thời gian chưa phải báo giá hoặc xác nhận lịch cuối cùng. Gara sẽ liên hệ bạn theo thông tin tài khoản.</p>
                     <div class="form-actions">
                         <button class="button secondary" type="button" data-back>Quay lại chỉnh sửa</button>
                         <button id="booking-submit" class="button" type="submit">Xác nhận đặt lịch</button>
