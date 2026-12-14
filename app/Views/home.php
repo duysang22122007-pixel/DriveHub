@@ -349,7 +349,7 @@ require __DIR__ . '/partials/customer-header.php';
                         <?php
                         $serviceImage = service_image_url($service['image'] ?? null);
                         $serviceBookingUrl = $isCustomer
-                            ? url('appointments/create?step=2&new=1')
+                            ? url('appointments/create?step=2&new=1&service_id=' . (int) $service['id'])
                             : ($userRole === 'admin' ? url('admin') : url('login'));
                         $servicePrice = (float) ($service['price'] ?? 0);
                         $serviceDuration = (int) ($service['duration'] ?? 0);
