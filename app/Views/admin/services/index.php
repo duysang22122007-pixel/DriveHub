@@ -43,7 +43,7 @@ ob_start();
         <?php if ($categories === []): ?>
             <p class="empty-state">Hãy tạo nhóm dịch vụ trước khi thêm dịch vụ.</p>
         <?php else: ?>
-            <form method="post" action="<?= e(url('admin/services')) ?>" class="form-grid">
+            <form method="post" action="<?= e(url('admin/services')) ?>" enctype="multipart/form-data" class="form-grid">
                 <?= csrf_field() ?>
                 <div class="field">
                     <label for="new-service-code">Mã dịch vụ (tùy chọn)</label>
@@ -77,6 +77,10 @@ ob_start();
                         <option value="active">Đang hoạt động</option>
                         <option value="inactive">Ẩn (ngừng hiển thị)</option>
                     </select>
+                </div>
+                <div class="field" style="grid-column:1/-1">
+                    <label for="new-service-image">Ảnh dịch vụ (JPG, PNG, WEBP, tối đa 5MB)</label>
+                    <input id="new-service-image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
                 </div>
                 <div class="field" style="grid-column:1/-1">
                     <label for="new-service-description">Mô tả</label>
@@ -194,7 +198,7 @@ ob_start();
                                     $serviceCode = (string) ($service['service_code'] ?? ('DV-' . str_pad((string) $sid, 4, '0', STR_PAD_LEFT)));
                                 ?>
                                 <div class="service-card-row">
-                                    <form method="post" action="<?= e(url('admin/services/' . $sid . '/update')) ?>">
+                                    <form method="post" action="<?= e(url('admin/services/' . $sid . '/update')) ?>" enctype="multipart/form-data">
                                         <?= csrf_field() ?>
                                         <div class="service-form-grid">
                                             <div class="field">
@@ -233,6 +237,17 @@ ob_start();
                                             <div class="field" style="grid-column:1/-1">
                                                 <label for="service-description-<?= $sid ?>">Mô tả dịch vụ</label>
                                                 <textarea id="service-description-<?= $sid ?>" name="description" maxlength="5000" rows="2"><?= e($service['description']) ?></textarea>
+                                            </div>
+                                            <?php $serviceImageUrl = service_image_url($service['image'] ?? null); ?>
+                                            <div class="field" style="grid-column:1/-1">
+                                                <label for="service-image-<?= $sid ?>">Ảnh dịch vụ</label>
+                                                <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                                                    <?php if ($serviceImageUrl !== null): ?>
+                                                        <img src="<?= e($serviceImageUrl) ?>" alt="<?= e($service['name']) ?>" style="width:72px;height:48px;object-fit:cover;border-radius:6px;border:1px solid #d1dbe5">
+                                                        <label class="service-checkbox" style="margin:0"><input type="checkbox" name="remove_image" value="1"> Xóa ảnh hiện tại</label>
+                                                    <?php endif; ?>
+                                                    <input id="service-image-<?= $sid ?>" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" style="flex:1;min-width:220px">
+                                                </div>
                                             </div>
                                         </div>
                                         <div class="service-row-footer">

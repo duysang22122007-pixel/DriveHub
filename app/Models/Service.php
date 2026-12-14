@@ -348,7 +348,9 @@ final class Service
         ?string $description,
         string $price,
         int $duration,
-        string $status
+        string $status,
+        ?string $image = null,
+        bool $updateImage = false
     ): int {
         if (!$this->categoryExists($categoryId, $serviceId === null)) {
             throw new \InvalidArgumentException(
@@ -364,8 +366,8 @@ final class Service
             $this->pdo->beginTransaction();
             try {
                 $statement = $this->pdo->prepare(
-                    'INSERT INTO services (category_id, service_code, name, description, price, duration, status)
-                     VALUES (:category_id, :service_code, :name, :description, :price, :duration, :status)'
+                    'INSERT INTO services (category_id, service_code, name, description, price, duration, status, image)
+                     VALUES (:category_id, :service_code, :name, :description, :price, :duration, :status, :image)'
                 );
                 $statement->execute([
                     'category_id' => $categoryId,
@@ -375,6 +377,7 @@ final class Service
                     'price' => $price,
                     'duration' => $duration,
                     'status' => $status,
+                    'image' => $image,
                 ]);
                 $newId = (int) $this->pdo->lastInsertId();
 
@@ -404,13 +407,14 @@ final class Service
             $normalizedCode = 'DV-' . str_pad((string) $serviceId, 4, '0', STR_PAD_LEFT);
         }
 
+        $imageSql = $updateImage ? ', image = :image' : '';
         $statement = $this->pdo->prepare(
-            'UPDATE services
+            "UPDATE services
              SET category_id = :category_id, service_code = :service_code, name = :name, description = :description,
-                 price = :price, duration = :duration, status = :status
-             WHERE id = :id'
+                 price = :price, duration = :duration, status = :status{$imageSql}
+             WHERE id = :id"
         );
-        $statement->execute([
+        $params = [
             'category_id' => $categoryId,
             'service_code' => $normalizedCode,
             'name' => $name,
@@ -419,7 +423,11 @@ final class Service
             'duration' => $duration,
             'status' => $status,
             'id' => $serviceId,
-        ]);
+        ];
+        if ($updateImage) {
+            $params['image'] = $image;
+        }
+        $statement->execute($params);
         if ($statement->rowCount() === 0 && !$this->serviceExists($serviceId)) {
             throw new \InvalidArgumentException('Không tìm thấy dịch vụ cần cập nhật.');
         }

@@ -41,8 +41,12 @@ final class AppointmentController extends Controller
         $requestedStep = filter_var($request->input('step'), FILTER_VALIDATE_INT);
         $requestedStep = $requestedStep === 2 ? 2 : null;
         $freshBooking = $request->input('new') === '1';
+        $serviceId = filter_var($request->input('service_id'), FILTER_VALIDATE_INT);
+        $old = ($serviceId !== false && $serviceId > 0)
+            ? ['service_ids' => [(int) $serviceId]]
+            : [];
 
-        return $this->form([], [], 200, $requestedStep, $freshBooking);
+        return $this->form([], $old, 200, $requestedStep, $freshBooking);
     }
 
     public function availability(Request $request): Response

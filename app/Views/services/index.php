@@ -23,9 +23,11 @@ $formatDuration = static function (array $service): string {
     $duration = (int) ($service['duration'] ?? 0);
     return $duration > 0 ? 'Khoảng ' . $duration . ' phút' : 'Liên hệ để biết thời gian';
 };
-$bookingUrl = static function () use ($userRole): string {
+$bookingUrl = static function (?int $serviceId = null) use ($userRole): string {
     if ($userRole === 'customer') {
-        return url('appointments/create?step=2&new=1');
+        $suffix = ($serviceId !== null && $serviceId > 0) ? '&service_id=' . $serviceId : '';
+
+        return url('appointments/create?step=2&new=1' . $suffix);
     }
 
     return $userRole === 'admin' ? url('admin') : url('login');
@@ -276,7 +278,7 @@ require __DIR__ . '/../partials/customer-header.php';
                                 </div>
                                 <div class="service-actions">
                                     <a class="btn btn-outline btn-small" href="<?= e(url('services/' . (int) $service['id'])) ?>">Xem chi tiết</a>
-                                    <a class="btn btn-primary btn-small" href="<?= e($bookingUrl()) ?>"><?= e($bookingLabel) ?></a>
+                                    <a class="btn btn-primary btn-small" href="<?= e($bookingUrl((int) $service['id'])) ?>"><?= e($bookingLabel) ?></a>
                                 </div>
                             </div>
                         </article>

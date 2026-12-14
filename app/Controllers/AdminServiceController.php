@@ -366,6 +366,18 @@ final class AdminServiceController extends Controller
         }
 
         try {
+            $uploadedImage = $this->handleImageUpload('image');
+        } catch (InvalidArgumentException $exception) {
+            flash('error', $exception->getMessage());
+
+            return Response::redirect(url('admin/services'));
+        }
+
+        $removeImage = $request->input('remove_image') === '1';
+        $updateImage = $uploadedImage !== null || $removeImage;
+        $imagePath = $uploadedImage;
+
+        try {
             (new Service(Database::connection($this->databaseConfig)))->saveService(
                 $serviceId,
                 $categoryId,
@@ -374,7 +386,9 @@ final class AdminServiceController extends Controller
                 trim($description) === '' ? null : trim($description),
                 $price,
                 $duration,
-                $status
+                $status,
+                $imagePath,
+                $updateImage
             );
         } catch (InvalidArgumentException $exception) {
             flash('error', $exception->getMessage());
@@ -398,6 +412,60 @@ final class AdminServiceController extends Controller
         flash('success', $serviceId === null ? 'Đã thêm dịch vụ.' : 'Đã cập nhật dịch vụ.');
 
         return Response::redirect(url('admin/services'));
+    }
+
+    private function handleImageUpload(string $fieldName): ?string
+    {
+        if (!isset($_FILES[$fieldName]) || !is_array($_FILES[$fieldName])) {
+            return null;
+        }
+
+        $file = $_FILES[$fieldName];
+        $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($error === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+        if ($error !== UPLOAD_ERR_OK) {
+            throw new InvalidArgumentException('Tải ảnh dịch vụ thất bại. Vui lòng thử lại.');
+        }
+
+        $tmpPath = (string) ($file['tmp_name'] ?? '');
+        $size = (int) ($file['size'] ?? 0);
+        if ($tmpPath === '' || !is_uploaded_file($tmpPath) || $size <= 0) {
+            throw new InvalidArgumentException('Tệp ảnh dịch vụ không hợp lệ.');
+        }
+        if ($size > 5 * 1024 * 1024) {
+            throw new InvalidArgumentException('Ảnh dịch vụ không được vượt quá 5MB.');
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = $finfo !== false ? (string) finfo_file($finfo, $tmpPath) : '';
+        if ($finfo !== false) {
+            finfo_close($finfo);
+        }
+
+        $extensions = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+            'image/gif' => 'gif',
+        ];
+        if (!isset($extensions[$mime])) {
+            throw new InvalidArgumentException('Chỉ hỗ trợ ảnh JPG, PNG, WEBP hoặc GIF.');
+        }
+
+        $uploadDir = dirname(__DIR__, 2) . '/public/assets/images/services';
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
+            throw new InvalidArgumentException('Không thể tạo thư mục lưu ảnh dịch vụ.');
+        }
+
+        $filename = 'service_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $extensions[$mime];
+        $targetPath = $uploadDir . '/' . $filename;
+        if (!move_uploaded_file($tmpPath, $targetPath)) {
+            throw new InvalidArgumentException('Không thể lưu tệp ảnh dịch vụ lên máy chủ.');
+        }
+
+        return 'assets/images/services/' . $filename;
     }
 
     private function positiveId(mixed $value): ?int
