@@ -63,14 +63,15 @@ $isPayable = $paymentInvoiceId !== null && $paymentAmount > 0;
 
     <div id="panel-bank" hidden style="margin-top:14px;padding:20px;border:1px solid #dce5ee;border-radius:12px;background:#fff;max-width:560px">
         <h4 style="margin:0 0 14px;color:#111827;font-size:1.05rem;font-weight:700">Thông tin thanh toán</h4>
+        <div id="online-payment-error" hidden style="margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-size:.86rem;font-weight:500"></div>
         <div style="display:grid;gap:12px">
             <div>
-                <label for="billing_name" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Họ và tên</label>
+                <label for="billing_name" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Họ và tên <span style="color:#dc2626">*</span></label>
                 <input type="text" id="billing_name" name="billing_name" placeholder="Nguyễn Văn A" autocomplete="name" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;background:#f3f4f6;font-size:.92rem;color:#111827">
             </div>
 
             <div>
-                <label for="billing_address" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Dòng địa chỉ 1</label>
+                <label for="billing_address" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Dòng địa chỉ 1 <span style="color:#dc2626">*</span></label>
                 <input type="text" id="billing_address" name="billing_address" placeholder="Số nhà, tên đường, phường/xã..." autocomplete="street-address" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;background:#f3f4f6;font-size:.92rem;color:#111827">
             </div>
         </div>
@@ -78,7 +79,7 @@ $isPayable = $paymentInvoiceId !== null && $paymentAmount > 0;
         <h4 style="margin:20px 0 12px;color:#111827;font-size:1.05rem;font-weight:700">Phương thức thanh toán</h4>
         <div style="display:grid;gap:12px">
             <div>
-                <label for="card_number" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Số thẻ</label>
+                <label for="card_number" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Số thẻ <span style="color:#dc2626">*</span></label>
                 <div style="position:relative;display:flex;align-items:center">
                     <input type="text" id="card_number" name="card_number" inputmode="numeric" maxlength="19" placeholder="1234 1234 1234 1234" autocomplete="cc-number" style="width:100%;box-sizing:border-box;padding:10px 150px 10px 12px;border:1px solid #e5e7eb;border-radius:8px;background:#f3f4f6;font-size:.92rem;color:#111827">
                     <div style="position:absolute;right:10px;display:flex;gap:4px;pointer-events:none">
@@ -92,11 +93,11 @@ $isPayable = $paymentInvoiceId !== null && $paymentAmount > 0;
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
                 <div>
-                    <label for="card_expiry" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Ngày hết hạn</label>
+                    <label for="card_expiry" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Ngày hết hạn <span style="color:#dc2626">*</span></label>
                     <input type="text" id="card_expiry" name="card_expiry" inputmode="numeric" maxlength="7" placeholder="MM / YY" autocomplete="cc-exp" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;background:#f3f4f6;font-size:.92rem;color:#111827">
                 </div>
                 <div>
-                    <label for="card_cvc" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Mã bảo mật</label>
+                    <label for="card_cvc" style="display:block;font-size:.86rem;font-weight:600;color:#1f2937;margin-bottom:5px">Mã bảo mật <span style="color:#dc2626">*</span></label>
                     <input type="text" id="card_cvc" name="card_cvc" inputmode="numeric" maxlength="4" placeholder="CVC" autocomplete="cc-csc" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;background:#f3f4f6;font-size:.92rem;color:#111827">
                 </div>
             </div>
@@ -132,10 +133,78 @@ $isPayable = $paymentInvoiceId !== null && $paymentAmount > 0;
         var panelCash = document.getElementById('panel-cash');
         var panelBank = document.getElementById('panel-bank');
         var radios = document.querySelectorAll('#payment-section input[name="payment_method"]');
-        var requiredOnlineFields = ['billing_name', 'card_number', 'card_expiry', 'card_cvc'];
+        var requiredOnlineFields = ['billing_name', 'billing_address', 'card_number', 'card_expiry', 'card_cvc'];
         var cardNumberInput = document.getElementById('card_number');
         var cardExpiryInput = document.getElementById('card_expiry');
         var cardCvcInput = document.getElementById('card_cvc');
+        var onlineErrorBox = document.getElementById('online-payment-error');
+        var payForm = document.getElementById('customer-pay-form');
+
+        function clearOnlineError() {
+            if (onlineErrorBox) {
+                onlineErrorBox.hidden = true;
+                onlineErrorBox.textContent = '';
+            }
+            requiredOnlineFields.forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el) {
+                    el.style.borderColor = '#e5e7eb';
+                }
+            });
+        }
+
+        function showOnlineError(message, focusEl) {
+            if (onlineErrorBox) {
+                onlineErrorBox.textContent = message;
+                onlineErrorBox.hidden = false;
+            }
+            if (focusEl) {
+                focusEl.style.borderColor = '#dc2626';
+                focusEl.focus();
+            }
+        }
+
+        function validateOnlinePanel() {
+            clearOnlineError();
+
+            var billingName = document.getElementById('billing_name');
+            var billingAddress = document.getElementById('billing_address');
+
+            if (!billingName || billingName.value.trim() === '') {
+                showOnlineError('Vui lòng nhập Họ và tên.', billingName);
+                return false;
+            }
+            if (!billingAddress || billingAddress.value.trim() === '') {
+                showOnlineError('Vui lòng nhập Dòng địa chỉ 1.', billingAddress);
+                return false;
+            }
+
+            var cardDigits = cardNumberInput ? cardNumberInput.value.replace(/\D/g, '') : '';
+            if (cardDigits.length < 13 || cardDigits.length > 16) {
+                showOnlineError('Số thẻ không hợp lệ (cần 13 đến 16 chữ số).', cardNumberInput);
+                return false;
+            }
+
+            var expiryVal = cardExpiryInput ? cardExpiryInput.value.trim() : '';
+            var expiryMatch = expiryVal.match(/^(\d{2})\s*\/\s*(\d{2})$/);
+            if (!expiryMatch) {
+                showOnlineError('Ngày hết hạn phải đúng định dạng MM / YY.', cardExpiryInput);
+                return false;
+            }
+            var expMonth = parseInt(expiryMatch[1], 10);
+            if (expMonth < 1 || expMonth > 12) {
+                showOnlineError('Tháng hết hạn không hợp lệ (01 - 12).', cardExpiryInput);
+                return false;
+            }
+
+            var cvcDigits = cardCvcInput ? cardCvcInput.value.replace(/\D/g, '') : '';
+            if (cvcDigits.length < 3 || cvcDigits.length > 4) {
+                showOnlineError('Mã bảo mật (CVC) phải gồm 3 hoặc 4 chữ số.', cardCvcInput);
+                return false;
+            }
+
+            return true;
+        }
 
         function syncPanels() {
             var selected = document.querySelector('#payment-section input[name="payment_method"]:checked');
@@ -186,7 +255,19 @@ $isPayable = $paymentInvoiceId !== null && $paymentAmount > 0;
         var closeOnlinePanelBtn = document.getElementById('close-online-panel-btn');
         if (closeOnlinePanelBtn && panelBank) {
             closeOnlinePanelBtn.addEventListener('click', function () {
+                if (!validateOnlinePanel()) {
+                    return;
+                }
                 panelBank.hidden = true;
+            });
+        }
+
+        if (payForm) {
+            payForm.addEventListener('submit', function (event) {
+                var selected = document.querySelector('#payment-section input[name="payment_method"]:checked');
+                if (selected && selected.value === 'bank_transfer' && !validateOnlinePanel()) {
+                    event.preventDefault();
+                }
             });
         }
 
