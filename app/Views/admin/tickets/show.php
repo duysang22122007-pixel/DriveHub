@@ -630,9 +630,13 @@ ob_start();
                     <?= csrf_field() ?>
                     <div style="margin-bottom:14px;">
                         <label style="display:block;font-weight:600;font-size:13px;margin-bottom:4px;">Trạng thái sửa chữa <span style="color:#b42318;">*</span></label>
+                        <?php $hasPaidInvoice = isset($invoice) && is_array($invoice) && (($invoice['status'] ?? '') === 'paid' || (float) ($invoice['amount_paid'] ?? 0) > 0); ?>
                         <select name="status" id="ticket_status_select" required style="width:100%;padding:8px 10px;border:1px solid #d1dbe5;border-radius:6px;font-size:14px;">
                             <?php foreach ($statuses as $val => $lbl): ?>
-                                <option value="<?= e($val) ?>" <?= $currentStatus === $val ? 'selected' : '' ?>><?= e($lbl) ?></option>
+                                <?php $disableCancelled = ($val === 'cancelled' && $hasPaidInvoice && $currentStatus !== 'cancelled'); ?>
+                                <option value="<?= e($val) ?>" <?= $currentStatus === $val ? 'selected' : '' ?> <?= $disableCancelled ? 'disabled' : '' ?>>
+                                    <?= e($lbl) ?><?= $disableCancelled ? ' (Đã thanh toán - không thể hủy)' : '' ?>
+                                </option>
                             <?php endforeach; ?>
                         </select>
                     </div>

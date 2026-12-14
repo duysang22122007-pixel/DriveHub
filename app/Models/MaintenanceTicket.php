@@ -458,6 +458,15 @@ final class MaintenanceTicket
                 );
                 $updApp->execute(['app_id' => $appointmentId]);
             } elseif ($newStatus === 'cancelled') {
+                $invStmt = $this->pdo->prepare(
+                    'SELECT id, status, amount_paid FROM invoices WHERE ticket_id = :ticket_id LIMIT 1'
+                );
+                $invStmt->execute(['ticket_id' => $ticketId]);
+                $invoice = $invStmt->fetch(PDO::FETCH_ASSOC);
+                if ($invoice && ($invoice['status'] === 'paid' || (float) $invoice['amount_paid'] > 0)) {
+                    throw new InvalidArgumentException('Không thể hủy phiếu sửa chữa đã phát sinh thanh toán.');
+                }
+
                 // Nếu hủy phiếu sửa chữa
                 $updApp = $this->pdo->prepare(
                     "UPDATE appointments SET status = 'cancelled' WHERE id = :app_id AND status = 'checked_in'"
