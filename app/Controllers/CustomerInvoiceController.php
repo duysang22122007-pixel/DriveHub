@@ -123,7 +123,14 @@ final class CustomerInvoiceController extends Controller
             return Response::redirect(url('invoices/' . $invoiceId));
         }
 
-        $remaining = round(max(0.0, (float) $invoice['total_amount'] - (float) $invoice['amount_paid']), 2);
+        $totalAmount = parseVndAmount($invoice['total_amount']);
+        $amountPaid = parseVndAmount($invoice['amount_paid']);
+        if ($totalAmount === null || $amountPaid === null) {
+            flash('error', 'Dữ liệu hóa đơn không phải số tiền VND nguyên.');
+
+            return Response::redirect(url('invoices/' . $invoiceId));
+        }
+        $remaining = max(0, $totalAmount - $amountPaid);
         if ($remaining <= 0 || $invoice['status'] === 'paid' || $invoice['status'] === 'cancelled') {
             flash('error', 'Hóa đơn này không còn số tiền cần thanh toán.');
 
@@ -160,7 +167,7 @@ final class CustomerInvoiceController extends Controller
                     $txCode,
                     'success'
                 );
-                flash('success', 'Thanh toán online thành công! Hóa đơn đã được cập nhật.');
+                flash('success', 'Giao dịch thanh toán demo đã được mô phỏng thành công; hệ thống không xác minh giao dịch ngân hàng thực.');
             }
         } catch (\InvalidArgumentException $exception) {
             flash('error', $exception->getMessage());

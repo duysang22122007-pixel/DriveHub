@@ -35,9 +35,9 @@ ob_start();
         <p class="metric-note">Hóa đơn đã lập từ phiếu sửa chữa</p>
     </article>
     <article class="metric revenue">
-        <div class="metric-top"><p class="metric-label">Đã thu</p></div>
+        <div class="metric-top"><p class="metric-label">Ghi nhận thành công (demo)</p></div>
         <p class="metric-value"><?= e(number_format((float) $summary['total_collected'], 0, ',', '.')) ?> ₫</p>
-        <p class="metric-note">Trên tổng <?= e(number_format((float) $summary['total_billed'], 0, ',', '.')) ?> ₫ phải thu</p>
+        <p class="metric-note">Trạng thái mô phỏng; trên tổng <?= e(number_format((float) $summary['total_billed'], 0, ',', '.')) ?> ₫ phải thu</p>
     </article>
     <article class="metric">
         <div class="metric-top"><p class="metric-label">Đã thanh toán đủ</p></div>
@@ -58,6 +58,7 @@ ob_start();
             <h2 class="panel-title">Tạo hóa đơn nhanh từ phiếu sửa chữa</h2>
             <p class="panel-description">Chọn phiếu sửa chữa đã có hạng mục để tổng hợp chi phí và lập hóa đơn mới.</p>
         </div>
+        <script src="<?= e(url('assets/vnd-format.js')) ?>" defer></script>
     </div>
     <div class="panel-body">
         <form method="post" action="<?= e(url('admin/invoices')) ?>" class="form-grid">
@@ -75,7 +76,7 @@ ob_start();
             </div>
             <div class="field">
                 <label for="invoice-discount">Giảm giá (₫)</label>
-                <input id="invoice-discount" name="discount" type="number" min="0" step="1000" value="0">
+                <input id="invoice-discount" name="discount" type="text" inputmode="numeric" data-vnd-input value="0">
             </div>
             <div class="form-actions">
                 <button class="button" type="submit">Lập hóa đơn</button>

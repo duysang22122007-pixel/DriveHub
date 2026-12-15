@@ -81,8 +81,8 @@ final class AdminInvoiceController extends Controller
     public function store(Request $request): Response
     {
         $ticketId = filter_var($request->input('ticket_id'), FILTER_VALIDATE_INT);
-        $discount = filter_var($request->input('discount', 0), FILTER_VALIDATE_FLOAT);
-        if ($ticketId === false || $ticketId < 1 || $discount === false || $discount < 0) {
+        $discount = parseVndAmount($request->input('discount', 0));
+        if ($ticketId === false || $ticketId < 1 || $discount === null || $discount < 0) {
             flash('error', 'Vui lòng chọn phiếu sửa chữa hợp lệ và mức giảm giá không âm.');
 
             return Response::redirect(url('admin/invoices'));
@@ -90,7 +90,7 @@ final class AdminInvoiceController extends Controller
 
         try {
             $invoiceId = (new Invoice(Database::connection($this->databaseConfig)))
-                ->createOrSyncFromTicket((int) $ticketId, (float) $discount);
+                ->createOrSyncFromTicket((int) $ticketId, $discount);
             flash('success', 'Đã lập hóa đơn từ phiếu sửa chữa.');
 
             return Response::redirect(url('admin/invoices/' . $invoiceId));
@@ -141,8 +141,8 @@ final class AdminInvoiceController extends Controller
             return Response::notFound();
         }
 
-        $discount = filter_var($request->input('discount', 0), FILTER_VALIDATE_FLOAT);
-        if ($discount === false || $discount < 0) {
+        $discount = parseVndAmount($request->input('discount', 0));
+        if ($discount === null || $discount < 0) {
             flash('error', 'Số tiền giảm giá không hợp lệ.');
 
             return Response::redirect(url('admin/invoices/' . $invoiceId));
@@ -155,7 +155,7 @@ final class AdminInvoiceController extends Controller
         }
 
         try {
-            $model->createOrSyncFromTicket((int) $invoice['ticket_id'], (float) $discount);
+            $model->createOrSyncFromTicket((int) $invoice['ticket_id'], $discount);
             flash('success', 'Đã tính lại tổng tiền và đồng bộ chi tiết hóa đơn.');
         } catch (Throwable $e) {
             flash('error', $e->getMessage());
@@ -182,10 +182,10 @@ final class AdminInvoiceController extends Controller
 
         $method = (string) $request->input('payment_method', 'cash');
         $paymentStatus = (string) $request->input('payment_status', 'success');
-        $amount = filter_var($request->input('amount', 0), FILTER_VALIDATE_FLOAT);
+        $amount = parseVndAmount($request->input('amount', 0));
         $transactionCode = is_string($request->input('transaction_code')) ? $request->input('transaction_code') : null;
 
-        if ($amount === false || $amount <= 0) {
+        if ($amount === null || $amount <= 0) {
             flash('error', 'Vui lòng nhập số tiền thanh toán lớn hơn 0.');
 
             return Response::redirect(url('admin/invoices/' . $invoiceId));
@@ -195,7 +195,7 @@ final class AdminInvoiceController extends Controller
             $result = $model->recordPayment(
                 (int) $invoice['ticket_id'],
                 $method,
-                (float) $amount,
+                $amount,
                 $transactionCode,
                 $paymentStatus
             );
@@ -203,8 +203,8 @@ final class AdminInvoiceController extends Controller
                 flash('success', 'Đã ghi nhận giao dịch chờ xác nhận thanh toán.');
             } elseif ($result['invoice_status'] === 'paid') {
                 flash('success', $result['review_sent']
-                    ? 'Đã xác nhận thanh toán đủ và gửi biểu mẫu đánh giá cho khách hàng.'
-                    : 'Đã xác nhận thanh toán đủ hóa đơn.');
+                    ? 'Đã đánh dấu hóa đơn đã thanh toán trong mô phỏng và gửi biểu mẫu đánh giá.'
+                    : 'Đã đánh dấu hóa đơn đã thanh toán trong mô phỏng.');
             } else {
                 flash('success', 'Đã ghi nhận thanh toán một phần.');
             }
@@ -236,7 +236,7 @@ final class AdminInvoiceController extends Controller
             );
             $statusLabel = Invoice::PAYMENT_STATUS_LABELS[$newStatus] ?? $newStatus;
             $invLabel = Invoice::STATUS_LABELS[$result['invoice_status']] ?? $result['invoice_status'];
-            flash('success', 'Đã cập nhật giao dịch sang "' . $statusLabel . '" · Trạng thái hóa đơn: ' . $invLabel . '.');
+            flash('success', 'Đã cập nhật giao dịch sang "' . $statusLabel . '" trong mô phỏng · Trạng thái hóa đơn: ' . $invLabel . '.');
         } catch (Throwable $e) {
             flash('error', $e->getMessage());
         }

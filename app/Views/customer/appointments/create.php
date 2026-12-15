@@ -204,14 +204,15 @@ require __DIR__ . '/../../partials/customer-header.php';
                         </div>
                         <div style="margin-top:12px">
                             <span style="display:block;font-size:.86rem;font-weight:600;color:#123b5d;margin-bottom:8px">Phương thức thanh toán nhanh</span>
+                            <small style="display:block;margin-bottom:8px;color:#667788">Thông tin phương thức là minh họa cho đồ án; không kết nối cổng thanh toán hoặc ngân hàng thật.</small>
                             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
                                 <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #cbd6e1;border-radius:8px;background:#fff;cursor:pointer;font-size:.88rem;font-weight:600;color:#123b5d">
                                     <input type="radio" name="deposit_method" value="vnpay" checked style="accent-color:#2563eb">
-                                    <span>VNPay QR</span>
+                                    <span>VNPay QR (mẫu)</span>
                                 </label>
                                 <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #cbd6e1;border-radius:8px;background:#fff;cursor:pointer;font-size:.88rem;font-weight:600;color:#123b5d">
                                     <input type="radio" name="deposit_method" value="momo" style="accent-color:#2563eb">
-                                    <span>MoMo</span>
+                                    <span>MoMo (mẫu)</span>
                                 </label>
                                 <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #cbd6e1;border-radius:8px;background:#fff;cursor:pointer;font-size:.88rem;font-weight:600;color:#123b5d">
                                     <input type="radio" name="deposit_method" value="garage" style="accent-color:#2563eb">
