@@ -31,15 +31,28 @@ final class MaintenanceTicket
     private const STATUS_TRANSITIONS = [
         'received' => ['diagnosing', 'cancelled'],
         'diagnosing' => ['in_progress', 'waiting_parts', 'cancelled'],
-        'in_progress' => ['waiting_parts', 'quality_check', 'cancelled'],
-        'waiting_parts' => ['in_progress', 'cancelled'],
-        'quality_check' => ['completed', 'cancelled'],
+        'in_progress' => ['waiting_parts', 'quality_check'],
+        'waiting_parts' => ['in_progress'],
+        'quality_check' => ['completed'],
         'completed' => [],
         'cancelled' => [],
     ];
 
     public function __construct(private readonly PDO $pdo)
     {
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function allowedStatusTransitions(string $status): array
+    {
+        $allowedStatuses = [];
+        foreach (self::STATUS_TRANSITIONS[$status] ?? [] as $nextStatus) {
+            $allowedStatuses[$nextStatus] = self::STATUS_LABELS[$nextStatus];
+        }
+
+        return $allowedStatuses;
     }
 
     /**
@@ -425,7 +438,8 @@ final class MaintenanceTicket
 
                 return true;
             }
-            if (!in_array($newStatus, self::STATUS_TRANSITIONS[$oldStatus] ?? [], true)) {
+            $allowedStatuses = self::allowedStatusTransitions($oldStatus);
+            if (!array_key_exists($newStatus, $allowedStatuses)) {
                 throw new InvalidArgumentException('Không thể chuyển tiến trình sửa chữa từ trạng thái hiện tại sang trạng thái đã chọn.');
             }
 
@@ -434,6 +448,7 @@ final class MaintenanceTicket
             $params = [
                 'status' => $newStatus,
                 'id' => $ticketId,
+                'old_status' => $oldStatus,
             ];
 
             if ($newStatus === 'completed') {
@@ -475,9 +490,12 @@ final class MaintenanceTicket
             }
 
             $updateTicket = $this->pdo->prepare(
-                "UPDATE maintenance_tickets SET status = :status {$completedAtSql} WHERE id = :id"
+                "UPDATE maintenance_tickets SET status = :status {$completedAtSql} WHERE id = :id AND status = :old_status"
             );
             $updateTicket->execute($params);
+            if ($updateTicket->rowCount() !== 1) {
+                throw new InvalidArgumentException('Phiếu sửa chữa đã thay đổi trạng thái; vui lòng tải lại trang và thử lại.');
+            }
 
             // Ghi nhận lịch sử bảo dưỡng
             $statusLabel = self::STATUS_LABELS[$newStatus];
