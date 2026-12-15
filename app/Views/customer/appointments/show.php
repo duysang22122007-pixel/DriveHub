@@ -124,6 +124,18 @@ require __DIR__ . '/../../partials/customer-header.php';
                     $currentStepIdx = array_search($tStatus, $stepKeys, true);
                     $ticketItemsList = is_array($ticketItems ?? null) ? $ticketItems : [];
                     $ticketHistoriesList = is_array($ticketHistories ?? null) ? $ticketHistories : [];
+                    $cancellationReason = null;
+                    if ($tStatus === 'cancelled') {
+                        foreach ($ticketHistoriesList as $history) {
+                            $historyDescription = (string) ($history['description'] ?? '');
+                            $reasonPrefix = 'Lý do hủy: ';
+                            if (($history['new_status'] ?? null) === 'cancelled'
+                                && str_starts_with($historyDescription, $reasonPrefix)) {
+                                $cancellationReason = substr($historyDescription, strlen($reasonPrefix));
+                                break;
+                            }
+                        }
+                    }
                     $ticketTotalCost = array_sum(array_map(
                         static fn (array $item): float => (float) ($item['line_total'] ?? 0),
                         array_filter($ticketItemsList, static fn (array $item): bool => $item['status'] !== 'skipped')
@@ -135,6 +147,9 @@ require __DIR__ . '/../../partials/customer-header.php';
                         <h2 style="margin:0">Tiến độ sửa chữa · <?= e($ticket['ticket_code']) ?></h2>
                         <span class="status <?= e($tStatus === 'completed' ? 'completed' : ($tStatus === 'cancelled' ? 'cancelled' : 'checked_in')) ?>"><?= e($maintenanceStatuses[$tStatus] ?? $tStatus) ?></span>
                     </div>
+                    <?php if ($cancellationReason !== null): ?>
+                        <div class="notice error" role="status"><strong>Lý do hủy phiếu:</strong><br><?= nl2br(e($cancellationReason)) ?></div>
+                    <?php endif; ?>
 
                     <?php if ($tStatus !== 'cancelled'): ?>
                         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:6px;margin-bottom:14px">

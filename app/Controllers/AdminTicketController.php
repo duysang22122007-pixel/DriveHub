@@ -296,6 +296,8 @@ final class AdminTicketController extends Controller
 
         $newStatus = (string) $request->input('status', '');
         $description = (string) $request->input('description', '');
+        $rawCancellationReason = $request->input('cancellation_reason', '');
+        $cancellationReason = is_string($rawCancellationReason) ? $rawCancellationReason : '';
         $completedMileage = filter_var($request->input('completed_mileage'), FILTER_VALIDATE_INT);
         $adminId = (int) ($_SESSION['user_id'] ?? 0);
 
@@ -306,7 +308,8 @@ final class AdminTicketController extends Controller
                 $adminId,
                 $newStatus,
                 $description,
-                $completedMileage !== false && $completedMileage > 0 ? (int) $completedMileage : null
+                $completedMileage !== false && $completedMileage > 0 ? (int) $completedMileage : null,
+                $cancellationReason
             );
 
             flash('success', 'Đã cập nhật trạng thái tiến độ sửa chữa.');

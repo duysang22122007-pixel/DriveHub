@@ -396,10 +396,18 @@ require __DIR__ . '/../partials/customer-header.php';
                             $ticketStatus = (string) $ticket['status'];
                             $ticketLogs = is_array($ticket['histories'] ?? null) ? array_reverse($ticket['histories']) : [];
                             $hasReceivedHistory = false;
+                            $cancellationReason = null;
                             foreach ($ticketLogs as $ticketLog) {
                                 if (($ticketLog['new_status'] ?? null) === 'received') {
                                     $hasReceivedHistory = true;
-                                    break;
+                                }
+                                if ($ticketStatus === 'cancelled'
+                                    && ($ticketLog['new_status'] ?? null) === 'cancelled') {
+                                    $historyDescription = (string) ($ticketLog['description'] ?? '');
+                                    $reasonPrefix = 'Lý do hủy: ';
+                                    if (str_starts_with($historyDescription, $reasonPrefix)) {
+                                        $cancellationReason = substr($historyDescription, strlen($reasonPrefix));
+                                    }
                                 }
                             }
                             ?>
@@ -411,6 +419,9 @@ require __DIR__ . '/../partials/customer-header.php';
                                     </div>
                                     <span class="status <?= e($ticketStatus) ?>"><?= e($ticketStatuses[$ticketStatus] ?? $ticketStatus) ?></span>
                                 </div>
+                                <?php if ($cancellationReason !== null): ?>
+                                    <div class="notice error" role="status"><strong>Lý do hủy phiếu:</strong><br><?= nl2br(e($cancellationReason)) ?></div>
+                                <?php endif; ?>
                                 <ol class="timeline" aria-label="Các cập nhật tiến trình đã ghi nhận">
                                     <?php if (!$hasReceivedHistory): ?>
                                         <li>

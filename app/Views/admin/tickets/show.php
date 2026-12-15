@@ -36,7 +36,8 @@ $pageDescription = 'Phiếu ' . $ticket['ticket_code'] . ' · Tiếp nhận ngà
 $pageActions = '<a class="button secondary" href="' . e(url('admin/tickets')) . '">← Danh sách phiếu</a>';
 $pageStyles = (string) ($pageStyles ?? '') . '
 .service-picker-dialog,.item-edit-dialog{width:min(820px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:0;overflow:auto;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);box-shadow:0 24px 70px rgba(11,39,64,.28)}
-.service-picker-dialog::backdrop,.item-edit-dialog::backdrop{background:rgba(11,39,64,.56);backdrop-filter:blur(2px)}
+.ticket-cancel-dialog{width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:0;overflow:auto;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);box-shadow:0 24px 70px rgba(11,39,64,.28)}
+.service-picker-dialog::backdrop,.item-edit-dialog::backdrop,.ticket-cancel-dialog::backdrop{background:rgba(11,39,64,.56);backdrop-filter:blur(2px)}
 .ticket-dialog-head{position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 22px 14px;border-bottom:1px solid var(--line);background:#fff}
 .ticket-dialog-head h2{margin:0;color:var(--navy);font-size:1.08rem}
 .ticket-dialog-head p{margin:5px 0 0;color:var(--muted);font-size:.82rem;line-height:1.45}
@@ -659,23 +660,105 @@ ob_start();
                     </div>
 
                     <div style="margin-bottom:16px;">
-                        <label style="display:block;font-weight:600;font-size:13px;margin-bottom:4px;">Ghi chú tiến độ / Lý do</label>
+                        <label style="display:block;font-weight:600;font-size:13px;margin-bottom:4px;">Ghi chú tiến độ</label>
                         <textarea name="description" rows="2" placeholder="Ví dụ: Đã thay xong dầu máy và lọc gió, chờ khách tới nhận..." style="width:100%;padding:8px 10px;border:1px solid #d1dbe5;border-radius:6px;font-size:13px;"></textarea>
                     </div>
 
                     <button type="submit" class="button"<?= $allowedStatusTransitions === [] ? ' disabled' : '' ?> style="width:100%;">Lưu thay đổi trạng thái</button>
+                    <input type="hidden" name="cancellation_reason" id="ticket-cancellation-reason" value="">
+                    <dialog class="ticket-cancel-dialog" id="ticket-cancel-dialog" aria-labelledby="ticket-cancel-dialog-title">
+                        <div class="ticket-dialog-head">
+                            <div>
+                                <h2 id="ticket-cancel-dialog-title">Xác nhận hủy phiếu sửa chữa</h2>
+                                <p>Phiếu đang chẩn đoán. Nhập lý do hủy để lưu vào nhật ký và gửi cho khách hàng.</p>
+                            </div>
+                        </div>
+                        <div class="ticket-dialog-body">
+                            <label for="ticket-cancel-reason-input" style="display:block;font-weight:700;margin-bottom:6px;">Lý do hủy <span style="color:#b42318;">*</span></label>
+                            <textarea id="ticket-cancel-reason-input" maxlength="500" rows="4" style="width:100%;padding:9px 11px;border:1px solid #d1dbe5;border-radius:8px;font:inherit;resize:vertical;"></textarea>
+                        </div>
+                        <div class="ticket-dialog-footer">
+                            <button class="button secondary" type="button" id="ticket-cancel-dialog-back">Quay lại</button>
+                            <button class="button danger" type="button" id="ticket-cancel-dialog-confirm">Xác nhận hủy phiếu</button>
+                        </div>
+                    </dialog>
                 </form>
                 <script>
                     (function () {
+                        var form = document.getElementById('status-update-form');
                         var select = document.getElementById('ticket_status_select');
                         var mileageBox = document.getElementById('completed_mileage_box');
+                        var cancelDialog = document.getElementById('ticket-cancel-dialog');
+                        var cancelReasonInput = document.getElementById('ticket-cancel-reason-input');
+                        var cancelReasonField = document.getElementById('ticket-cancellation-reason');
+                        var cancelDialogBack = document.getElementById('ticket-cancel-dialog-back');
+                        var cancelDialogConfirm = document.getElementById('ticket-cancel-dialog-confirm');
+                        var currentTicketStatus = <?= json_encode($currentStatus, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+                        var previousStatus = select ? select.value : '';
+                        var updateMileageVisibility = function () {
+                            if (select && mileageBox) {
+                                mileageBox.style.display = select.value === 'completed' ? 'block' : 'none';
+                            }
+                        };
+                        var restorePreviousStatus = function () {
+                            if (select) {
+                                select.value = previousStatus;
+                            }
+                            if (cancelReasonField) {
+                                cancelReasonField.value = '';
+                            }
+                            if (cancelReasonInput) {
+                                cancelReasonInput.value = '';
+                                cancelReasonInput.setCustomValidity('');
+                            }
+                            updateMileageVisibility();
+                        };
+
                         if (select && mileageBox) {
                             select.addEventListener('change', function () {
-                                if (select.value === 'completed') {
-                                    mileageBox.style.display = 'block';
-                                } else {
-                                    mileageBox.style.display = 'none';
+                                updateMileageVisibility();
+                                if (select.value !== 'cancelled') {
+                                    previousStatus = select.value;
+                                    if (cancelReasonField) {
+                                        cancelReasonField.value = '';
+                                    }
+                                    return;
                                 }
+
+                                if (currentTicketStatus === 'diagnosing' && cancelDialog && cancelReasonInput) {
+                                    cancelDialog.showModal();
+                                    cancelReasonInput.focus();
+                                } else if (currentTicketStatus === 'received' && !window.confirm('Bạn có chắc muốn hủy phiếu sửa chữa này?')) {
+                                    restorePreviousStatus();
+                                }
+                            });
+                        }
+                        if (cancelDialogBack && cancelDialog) {
+                            cancelDialogBack.addEventListener('click', function () {
+                                cancelDialog.close();
+                                restorePreviousStatus();
+                            });
+                            cancelDialog.addEventListener('cancel', function (event) {
+                                event.preventDefault();
+                                cancelDialog.close();
+                                restorePreviousStatus();
+                            });
+                        }
+                        if (cancelDialogConfirm && cancelDialog && cancelReasonInput && cancelReasonField && form) {
+                            cancelDialogConfirm.addEventListener('click', function () {
+                                var reason = cancelReasonInput.value.trim();
+                                if (reason === '') {
+                                    cancelReasonInput.setCustomValidity('Vui lòng nhập lý do hủy phiếu sửa chữa.');
+                                    cancelReasonInput.reportValidity();
+                                    return;
+                                }
+                                cancelReasonInput.setCustomValidity('');
+                                cancelReasonField.value = reason;
+                                cancelDialog.close();
+                                form.requestSubmit();
+                            });
+                            cancelReasonInput.addEventListener('input', function () {
+                                cancelReasonInput.setCustomValidity('');
                             });
                         }
                     }());
