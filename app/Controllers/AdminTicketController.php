@@ -240,6 +240,7 @@ final class AdminTicketController extends Controller
             'reviewRequestSentAt' => $reviewRequestSentAt,
             'review' => $review,
             'statuses' => MaintenanceTicket::STATUS_LABELS,
+            'allowedStatusTransitions' => MaintenanceTicket::allowedStatusTransitions((string) $ticket['status']),
             'itemStatuses' => MaintenanceTicket::ITEM_STATUS_LABELS,
             'success' => flash('success'),
             'error' => flash('error'),

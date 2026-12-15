@@ -25,6 +25,8 @@ $itemStatusClass = [
 
 $currentStatus = (string) $ticket['status'];
 $statusLabel = $statuses[$currentStatus] ?? $currentStatus;
+$allowedStatusTransitions = is_array($allowedStatusTransitions ?? null) ? $allowedStatusTransitions : [];
+$statusOptions = [$currentStatus => $statusLabel] + $allowedStatusTransitions;
 $receivedDate = date('d/m/Y H:i', strtotime((string) $ticket['received_at']));
 $completedDate = !empty($ticket['completed_at']) ? date('d/m/Y H:i', strtotime((string) $ticket['completed_at'])) : '—';
 $canEditItems = ($canEditItems ?? false) === true;
@@ -631,14 +633,19 @@ ob_start();
                     <div style="margin-bottom:14px;">
                         <label style="display:block;font-weight:600;font-size:13px;margin-bottom:4px;">Trạng thái sửa chữa <span style="color:#b42318;">*</span></label>
                         <?php $hasPaidInvoice = isset($invoice) && is_array($invoice) && (($invoice['status'] ?? '') === 'paid' || (float) ($invoice['amount_paid'] ?? 0) > 0); ?>
-                        <select name="status" id="ticket_status_select" required style="width:100%;padding:8px 10px;border:1px solid #d1dbe5;border-radius:6px;font-size:14px;">
-                            <?php foreach ($statuses as $val => $lbl): ?>
+                        <select name="status" id="ticket_status_select" required<?= $allowedStatusTransitions === [] ? ' disabled' : '' ?> style="width:100%;padding:8px 10px;border:1px solid #d1dbe5;border-radius:6px;font-size:14px;">
+                            <?php foreach ($statusOptions as $val => $lbl): ?>
                                 <?php $disableCancelled = ($val === 'cancelled' && $hasPaidInvoice && $currentStatus !== 'cancelled'); ?>
                                 <option value="<?= e($val) ?>" <?= $currentStatus === $val ? 'selected' : '' ?> <?= $disableCancelled ? 'disabled' : '' ?>>
                                     <?= e($lbl) ?><?= $disableCancelled ? ' (Đã thanh toán - không thể hủy)' : '' ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
+                        <?php if ($allowedStatusTransitions === []): ?>
+                            <small style="display:block;margin-top:6px;color:#667788;">Phiếu đã hoàn tất hoặc đã hủy nên không thể đổi trạng thái.</small>
+                        <?php elseif (!array_key_exists('cancelled', $allowedStatusTransitions)): ?>
+                            <small style="display:block;margin-top:6px;color:#667788;">Chỉ có thể hủy phiếu khi đã tiếp nhận xe hoặc đang chẩn đoán.</small>
+                        <?php endif; ?>
                     </div>
 
                     <!-- Ô cập nhật km khi hoàn thành (chỉ hiển thị khi chọn completed) -->
@@ -656,7 +663,7 @@ ob_start();
                         <textarea name="description" rows="2" placeholder="Ví dụ: Đã thay xong dầu máy và lọc gió, chờ khách tới nhận..." style="width:100%;padding:8px 10px;border:1px solid #d1dbe5;border-radius:6px;font-size:13px;"></textarea>
                     </div>
 
-                    <button type="submit" class="button" style="width:100%;">Lưu thay đổi trạng thái</button>
+                    <button type="submit" class="button"<?= $allowedStatusTransitions === [] ? ' disabled' : '' ?> style="width:100%;">Lưu thay đổi trạng thái</button>
                 </form>
                 <script>
                     (function () {
