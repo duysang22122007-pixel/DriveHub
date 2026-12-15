@@ -44,6 +44,7 @@ ob_start();
                     <h2 class="panel-title">Thông tin hóa đơn <?= e($invoice['invoice_code']) ?></h2>
                     <p class="panel-description">Lập ngày <?= e(date('d/m/Y H:i', strtotime((string) $invoice['created_at']))) ?></p>
                 </div>
+                <script src="<?= e(url('assets/vnd-format.js')) ?>" defer></script>
                 <span class="status <?= e($statusBadgeMap[$invStatus] ?? 'pending') ?>"><?= e($invoiceStatuses[$invStatus] ?? $invStatus) ?></span>
             </div>
             <div class="panel-body">
@@ -151,7 +152,7 @@ ob_start();
                 <div class="panel-head">
                     <div>
                         <h2 class="panel-title">Ghi nhận thanh toán</h2>
-                        <p class="panel-description">Còn phải thu: <strong><?= number_format($remaining, 0, ',', '.') ?> ₫</strong></p>
+                        <p class="panel-description">Còn phải thu: <strong><?= number_format($remaining, 0, ',', '.') ?> ₫</strong>. DriveHub demo: trạng thái giao dịch không xác minh tiền đã vào tài khoản.</p>
                     </div>
                 </div>
                 <div class="panel-body">
@@ -167,12 +168,12 @@ ob_start();
                         </div>
                         <div class="field">
                             <label for="pay-amount">Số tiền (₫)</label>
-                            <input id="pay-amount" name="amount" type="number" min="1" step="1000" value="<?= (int) round($remaining) ?>" required>
+                            <input id="pay-amount" name="amount" type="text" inputmode="numeric" data-vnd-input value="<?= (int) round($remaining) ?>" required>
                         </div>
                         <div class="field">
                             <label for="pay-status">Trạng thái giao dịch</label>
                             <select id="pay-status" name="payment_status">
-                                <option value="success">Thành công (đã nhận tiền)</option>
+                                <option value="success">Thành công (mô phỏng)</option>
                                 <option value="pending">Chờ xác nhận</option>
                             </select>
                         </div>
@@ -199,7 +200,7 @@ ob_start();
                         <?= csrf_field() ?>
                         <div class="field">
                             <label for="sync-discount">Giảm giá (₫)</label>
-                            <input id="sync-discount" name="discount" type="number" min="0" step="1000" value="<?= (int) $discount ?>">
+                            <input id="sync-discount" name="discount" type="text" inputmode="numeric" data-vnd-input value="<?= (int) $discount ?>">
                         </div>
                         <button class="button secondary" type="submit">Tính lại tổng &amp; đồng bộ hạng mục</button>
                     </form>
@@ -215,7 +216,7 @@ ob_start();
                         <button class="button secondary" type="submit" style="width:100%;">Khôi phục hóa đơn</button>
                     </form>
                 <?php else: ?>
-                    <p class="muted" style="margin:0;">Hóa đơn đã phát sinh thanh toán thành công. Để điều chỉnh trạng thái thanh toán, hãy cập nhật trạng thái giao dịch ở bảng bên trái.</p>
+                    <p class="muted" style="margin:0;">Hóa đơn có giao dịch ở trạng thái thành công (mô phỏng). Để điều chỉnh trạng thái, hãy cập nhật giao dịch ở bảng bên trái.</p>
                 <?php endif; ?>
             </div>
         </section>

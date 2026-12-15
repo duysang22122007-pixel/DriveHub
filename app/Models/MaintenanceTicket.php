@@ -217,7 +217,7 @@ final class MaintenanceTicket
      *         item_name: string,
      *         description?: string|null,
      *         quantity?: int,
-     *         unit_price?: float,
+     *         unit_price?: int,
      *         note?: string|null
      *     }>,
      *     use_submitted_items?: bool
@@ -365,7 +365,7 @@ final class MaintenanceTicket
                             'service_id' => $serv['service_id'],
                             'item_name' => $serv['service_name'],
                             'quantity' => max(1, (int) $serv['quantity']),
-                            'unit_price' => (float) $serv['price'],
+                            'unit_price' => $serv['price'],
                             'status' => 'pending',
                         ]);
                         $addedItemCount++;
@@ -617,14 +617,14 @@ final class MaintenanceTicket
         string $itemName,
         ?string $description,
         int $quantity,
-        float $unitPrice,
+        int $unitPrice,
         ?string $note
     ): int {
         $name = trim($itemName);
         if ($name === '') {
             throw new InvalidArgumentException('Tên hạng mục sửa chữa không được để trống.');
         }
-        if ($ticketId < 1 || $quantity < 1 || !is_finite($unitPrice) || $unitPrice < 0 || $unitPrice > 999999999999.99) {
+        if ($ticketId < 1 || $quantity < 1 || $unitPrice < 0 || $unitPrice > 9999999999) {
             throw new InvalidArgumentException('Số lượng hoặc đơn giá hạng mục không hợp lệ.');
         }
         if ($serviceId !== null && $serviceId < 1) {
@@ -766,13 +766,13 @@ final class MaintenanceTicket
         string $itemName,
         ?string $description,
         int $quantity,
-        float $unitPrice,
+        int $unitPrice,
         string $status,
         ?string $note
     ): bool {
         $name = trim($itemName);
         if ($name === '' || $ticketId < 1 || $itemId < 1 || $quantity < 1
-            || !is_finite($unitPrice) || $unitPrice < 0 || $unitPrice > 999999999999.99) {
+            || $unitPrice < 0 || $unitPrice > 9999999999) {
             throw new InvalidArgumentException('Thông tin hạng mục sửa chữa không hợp lệ.');
         }
         if (!array_key_exists($status, self::ITEM_STATUS_LABELS)) {
@@ -929,7 +929,11 @@ final class MaintenanceTicket
     private function syncUnpaidInvoice(int $ticketId, array $ticket): void
     {
         if ($ticket['invoice_id'] !== null) {
-            (new Invoice($this->pdo))->createOrSyncFromTicket($ticketId, (float) $ticket['discount']);
+            $discount = parseVndAmount($ticket['discount']);
+            if ($discount === null) {
+                throw new InvalidArgumentException('Mức giảm giá trong hóa đơn không phải số tiền VND nguyên.');
+            }
+            (new Invoice($this->pdo))->createOrSyncFromTicket($ticketId, $discount);
         }
     }
 
@@ -1069,7 +1073,7 @@ final class MaintenanceTicket
      *     item_name: string,
      *     description: string|null,
      *     quantity: int,
-     *     unit_price: float,
+     *     unit_price: int,
      *     note: string|null
      * }>
      */
@@ -1101,9 +1105,13 @@ final class MaintenanceTicket
             );
             $stmt->execute($params);
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $price = parseVndAmount($row['price']);
+                if ($price === null || $price > 9999999999) {
+                    throw new InvalidArgumentException('Giá dịch vụ trong danh mục không phải số nguyên VND hợp lệ.');
+                }
                 $catalogById[(int) $row['id']] = [
                     'name' => (string) $row['name'],
-                    'price' => (float) $row['price'],
+                    'price' => $price,
                 ];
             }
         }
@@ -1138,8 +1146,11 @@ final class MaintenanceTicket
                 ? trim((string) $rawItem['note'])
                 : null;
             $quantity = max(1, (int) ($rawItem['quantity'] ?? 1));
-            $rawPrice = $rawItem['unit_price'] ?? ($validServiceId !== null ? $catalogById[$validServiceId]['price'] : 0.0);
-            $unitPrice = max(0.0, (float) $rawPrice);
+            $rawPrice = $rawItem['unit_price'] ?? ($validServiceId !== null ? $catalogById[$validServiceId]['price'] : 0);
+            $unitPrice = parseVndAmount($rawPrice);
+            if ($unitPrice === null || $unitPrice > 9999999999) {
+                throw new InvalidArgumentException('Đơn giá hạng mục không phải số nguyên VND hợp lệ.');
+            }
 
             $normalized[] = [
                 'service_id' => $validServiceId,

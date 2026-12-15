@@ -83,6 +83,7 @@ ob_start();
                     <h2 class="panel-title">Thông tin xe & Khách hàng</h2>
                     <p class="panel-description">Lịch hẹn liên kết: <a href="<?= e(url('admin/appointments/' . (int)$ticket['appointment_id'])) ?>" style="color:#2563eb;text-decoration:none;"><strong><?= e($ticket['appointment_code']) ?></strong></a></p>
                 </div>
+                <script src="<?= e(url('assets/vnd-format.js')) ?>" defer></script>
                 <span class="status <?= e($statusBadgeClass[$currentStatus] ?? 'pending') ?>"><?= e($statusLabel) ?></span>
             </div>
             <div class="panel-body">
@@ -241,7 +242,7 @@ ob_start();
                                                                     <input type="number" name="quantity" min="1" step="1" required value="<?= (int) $item['quantity'] ?>" data-edit-quantity>
                                                                 </label>
                                                                 <label>Đơn giá (₫)
-                                                                    <input type="number" name="unit_price" min="0" max="999999999999.99" step="0.01" required value="<?= e((string) $item['unit_price']) ?>" data-edit-unit-price>
+                                                                    <input type="text" inputmode="numeric" maxlength="15" name="unit_price" required value="<?= e((string) (parseVndAmount($item['unit_price']) ?? 0)) ?>" data-edit-unit-price data-vnd-input>
                                                                 </label>
                                                                 <label class="wide">Trạng thái thực hiện
                                                                     <select name="status">
@@ -318,7 +319,7 @@ ob_start();
                             </div>
                             <div>
                                 <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Đơn giá (₫) <span style="color:#b42318;">*</span></label>
-                                <input type="number" name="unit_price" id="item_price" min="0" max="999999999999.99" step="0.01" value="0" required style="width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:4px;font-size:13px;">
+                                <input type="text" inputmode="numeric" maxlength="15" name="unit_price" id="item_price" value="0" required data-vnd-input style="width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:4px;font-size:13px;">
                             </div>
                             <div>
                                 <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Mô tả chi tiết / Mã phụ tùng</label>
@@ -342,6 +343,7 @@ ob_start();
                                     if (opt && opt.value !== '') {
                                         nameInput.value = opt.getAttribute('data-name') || '';
                                         priceInput.value = opt.getAttribute('data-price') || '0';
+                                        priceInput.dispatchEvent(new Event('input', { bubbles: true }));
                                         serviceIdInput.value = opt.value;
                                     } else if (serviceIdInput) {
                                         serviceIdInput.value = '';
@@ -438,7 +440,7 @@ ob_start();
                         <?= csrf_field() ?>
                         <div>
                             <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Giảm giá (₫)</label>
-                            <input type="number" name="discount" min="0" step="1000" value="0" style="width:180px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;">
+                            <input type="text" inputmode="numeric" name="discount" data-vnd-input value="0" style="width:180px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;">
                         </div>
                         <button type="submit" class="button">Lập hóa đơn thanh toán</button>
                     </form>
@@ -477,7 +479,7 @@ ob_start();
                                 <?= csrf_field() ?>
                                 <div>
                                     <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Cập nhật giảm giá (₫)</label>
-                                    <input type="number" name="discount" min="0" step="1000" value="<?= (int) $discount ?>" style="width:160px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+                                    <input type="text" inputmode="numeric" name="discount" data-vnd-input value="<?= (int) $discount ?>" style="width:160px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
                                 </div>
                                 <button type="submit" class="button secondary" style="font-size:13px;">Đồng bộ lại hạng mục hóa đơn</button>
                             </form>
@@ -501,7 +503,7 @@ ob_start();
                     <?php if ($invoice['status'] !== 'paid' && $invoice['status'] !== 'cancelled'): ?>
                         <div style="background:#f4f8ff;border:1px solid #bfdbfe;border-radius:8px;padding:16px;margin-bottom:16px;">
                             <h3 style="margin:0 0 8px;font-size:14px;color:#123b5d;">Ghi nhận thanh toán</h3>
-                            <p style="margin:0 0 12px;font-size:13px;color:#475569;">Khi xác nhận thanh toán đủ, hệ thống sẽ tự động gửi biểu mẫu đánh giá dịch vụ tới tài khoản khách hàng.</p>
+                            <p style="margin:0 0 12px;font-size:13px;color:#475569;">Đây là luồng demo; trạng thái thành công chỉ mô phỏng và không xác minh tiền đã vào tài khoản. Khi hóa đơn chuyển sang đã thanh toán, hệ thống sẽ tự động gửi biểu mẫu đánh giá.</p>
                             <form method="post" action="<?= e(url('admin/tickets/' . (int) $ticket['id'] . '/payment')) ?>" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:end;">
                                 <?= csrf_field() ?>
                                 <div>
@@ -514,12 +516,12 @@ ob_start();
                                 </div>
                                 <div>
                                     <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Số tiền thanh toán (₫)</label>
-                                    <input type="number" name="amount" min="1" step="1000" value="<?= (int) round($remaining) ?>" required style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+                                    <input type="text" inputmode="numeric" name="amount" data-vnd-input value="<?= (int) round($remaining) ?>" required style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
                                 </div>
                                 <div>
                                     <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Trạng thái GD</label>
                                     <select name="payment_status" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
-                                        <option value="success">Thành công</option>
+                                        <option value="success">Thành công (mô phỏng)</option>
                                         <option value="pending">Chờ xác nhận</option>
                                     </select>
                                 </div>
@@ -749,7 +751,7 @@ ob_start();
             var totalOutput = dialog.querySelector('[data-edit-line-total]');
             var updatePreview = function () {
                 var quantity = Number(quantityInput.value);
-                var price = Number(priceInput.value);
+                var price = Number(String(priceInput.value).replace(/\D/g, '')) || 0;
                 var total = Number.isFinite(quantity) && Number.isFinite(price) ? quantity * price : 0;
                 totalOutput.textContent = formatMoney.format(total) + ' ₫';
             };

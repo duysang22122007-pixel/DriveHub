@@ -38,6 +38,7 @@ ob_start();
             <h2 class="panel-title">Thêm dịch vụ mới</h2>
             <p class="panel-description">Dịch vụ đang hoạt động sẽ được đồng bộ lên trang khách hàng và biểu mẫu đặt lịch. Mã dịch vụ tự động sinh nếu để trống.</p>
         </div>
+        <script src="<?= e(url('assets/vnd-format.js')) ?>" defer></script>
     </div>
     <div class="panel-body">
         <?php if ($categories === []): ?>
@@ -65,7 +66,7 @@ ob_start();
                 </div>
                 <div class="field">
                     <label for="new-service-price">Giá dịch vụ (VND)</label>
-                    <input id="new-service-price" name="price" type="number" min="0" max="9999999999.99" step="0.01" value="0" required>
+                    <input id="new-service-price" name="price" type="text" inputmode="numeric" maxlength="13" data-vnd-input value="0" required>
                 </div>
                 <div class="field">
                     <label for="new-service-duration">Thời lượng (phút)</label>
@@ -221,7 +222,7 @@ ob_start();
                                             </div>
                                             <div class="field">
                                                 <label for="service-price-<?= $sid ?>">Giá dịch vụ (₫)</label>
-                                                <input id="service-price-<?= $sid ?>" name="price" type="number" min="0" max="9999999999.99" step="0.01" required value="<?= e($service['price']) ?>">
+                                                <input id="service-price-<?= $sid ?>" name="price" type="text" inputmode="numeric" maxlength="13" data-vnd-input required value="<?= e(parseVndAmount($service['price']) ?? 0) ?>">
                                             </div>
                                             <div class="field">
                                                 <label for="service-duration-<?= $sid ?>">Phút</label>

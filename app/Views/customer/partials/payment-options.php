@@ -23,7 +23,7 @@ $isPayable = $paymentInvoiceId !== null && $paymentAmount > 0;
     </h3>
     <p class="muted" style="margin:0;font-size:.88rem">
         <?= $isPayable
-            ? 'Vui lòng chọn 1 trong 2 hình thức thanh toán bên dưới.'
+            ? 'Các lựa chọn thanh toán bên dưới chỉ mô phỏng; website không kết nối ngân hàng hoặc xác minh giao dịch thực.'
             : 'Bạn có thể chọn trước hình thức thanh toán tiền mặt tại gara hoặc xem mã QR chuyển khoản mẫu của website.' ?>
     </p>
 
@@ -43,8 +43,8 @@ $isPayable = $paymentInvoiceId !== null && $paymentAmount > 0;
         <label id="opt-bank" style="display:flex;align-items:flex-start;gap:10px;padding:14px;border:2px solid #dce5ee;border-radius:12px;background:#fff;cursor:pointer">
             <input type="radio" name="payment_method" value="bank_transfer" style="margin-top:3px;width:18px;height:18px;accent-color:#2563eb">
             <div>
-                <strong style="color:#123b5d;display:block">2. Thanh toán online (Thẻ quốc tế)</strong>
-                <small style="color:#667788;line-height:1.45">Nhập thông tin thanh toán và thẻ (Visa, Mastercard, Amex, Discover) để thanh toán trực tuyến.</small>
+                <strong style="color:#123b5d;display:block">2. Thanh toán online (mô phỏng)</strong>
+                <small style="color:#667788;line-height:1.45">Biểu mẫu thẻ chỉ minh họa giao diện; không gửi thông tin đến cổng thanh toán hoặc ngân hàng.</small>
             </div>
         </label>
     </div>
@@ -109,9 +109,9 @@ $isPayable = $paymentInvoiceId !== null && $paymentAmount > 0;
 
             <?php if ($isPayable): ?>
                 <div style="margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-                    <button class="button" type="submit">Thanh toán online (<?= number_format($paymentAmount, 0, ',', '.') ?> ₫)</button>
+                    <button class="button" type="submit">Mô phỏng thanh toán (<?= number_format($paymentAmount, 0, ',', '.') ?> ₫)</button>
                     <button type="button" id="close-online-panel-btn" style="padding:10px 16px;border:1px solid #cbd6e1;border-radius:8px;background:#f8fafc;color:#123b5d;font-weight:600;cursor:pointer">Lưu &amp; Đóng</button>
-                    <small style="color:#667788">Hệ thống thanh toán mẫu sẽ ghi nhận giao dịch ngay.</small>
+                    <small style="color:#667788">Chỉ cập nhật trạng thái mô phỏng; không xác nhận đã nhận tiền thực tế.</small>
                 </div>
             <?php else: ?>
                 <div style="margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">

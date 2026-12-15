@@ -144,7 +144,7 @@ ob_start();
         <div class="panel-head">
             <div>
                 <h2 class="panel-title" id="monthly-revenue-title">Doanh thu theo tháng</h2>
-                <p class="panel-description">Tổng tiền thu được từ các giao dịch thanh toán thành công.</p>
+                <p class="panel-description">Tổng giá trị giao dịch được ghi nhận ở trạng thái thành công trong mô phỏng; không xác minh thanh toán thực tế.</p>
             </div>
         </div>
         <div class="panel-body">
@@ -192,7 +192,7 @@ $pageStyles = (string) ($pageStyles ?? '') . '
                     legend: { display: false },
                     tooltip: {
                         callbacks: {
-                            label: ctx => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(ctx.parsed.y)
+                            label: ctx => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(ctx.parsed.y)
                         }
                     }
                 },
@@ -200,7 +200,7 @@ $pageStyles = (string) ($pageStyles ?? '') . '
                     y: {
                         beginAtZero: true,
                         ticks: {
-                            callback: value => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value)
+                            callback: value => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(value)
                         }
                     }
                 }

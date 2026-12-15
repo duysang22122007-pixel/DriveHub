@@ -282,14 +282,14 @@ final class AdminServiceController extends Controller
     public function updatePrice(Request $request, array $parameters): Response
     {
         $serviceId = $this->positiveId($parameters['id'] ?? null);
-        $price = $request->input('price');
-        if ($serviceId === null || !is_string($price) || preg_match('/\A\d{1,10}(?:\.\d{1,2})?\z/', $price) !== 1) {
+        $price = parseVndAmount($request->input('price'));
+        if ($serviceId === null || $price === null || $price > 9999999999) {
             flash('error', 'Giá dịch vụ không hợp lệ.');
 
             return Response::redirect(url('admin/services'));
         }
 
-        $found = (new Service(Database::connection($this->databaseConfig)))->updateServicePrice($serviceId, $price);
+        $found = (new Service(Database::connection($this->databaseConfig)))->updateServicePrice($serviceId, (string) $price);
         flash($found ? 'success' : 'error', $found ? 'Đã cập nhật giá dịch vụ.' : 'Không tìm thấy dịch vụ.');
 
         return Response::redirect(url('admin/services'));
@@ -342,6 +342,7 @@ final class AdminServiceController extends Controller
         $name = $request->input('name');
         $description = $request->input('description', '');
         $price = $request->input('price');
+        $parsedPrice = parseVndAmount($price);
         $duration = filter_var($request->input('duration'), FILTER_VALIDATE_INT);
         $status = $request->input('status', 'active');
 
@@ -352,8 +353,8 @@ final class AdminServiceController extends Controller
             || !$this->validLength(trim($name), 1, 150)
             || !is_string($description)
             || !$this->validLength($description, 0, 5000)
-            || !is_string($price)
-            || preg_match('/\A\d{1,10}(?:\.\d{1,2})?\z/', $price) !== 1
+            || $parsedPrice === null
+            || $parsedPrice > 9999999999
             || $duration === false
             || $duration < 0
             || $duration > 65535
@@ -384,7 +385,7 @@ final class AdminServiceController extends Controller
                 $serviceCode === '' ? null : $serviceCode,
                 trim($name),
                 trim($description) === '' ? null : trim($description),
-                $price,
+                (string) $parsedPrice,
                 $duration,
                 $status,
                 $imagePath,

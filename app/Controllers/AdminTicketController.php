@@ -123,7 +123,7 @@ final class AdminTicketController extends Controller
         if ($appointmentId === false || $appointmentId < 1) {
             flash('error', 'Vui lòng chọn lịch hẹn hợp lệ để tạo phiếu sửa chữa.');
 
-            return Response::redirect(url('admin/tickets/create'));
+            return Response::redirect(url('admin/tickets/create?appointment_id=' . (int) $appointmentId));
         }
 
         $items = [];
@@ -137,11 +137,16 @@ final class AdminTicketController extends Controller
                 $itemName = trim((string) ($rawItem['item_name'] ?? ''));
                 $description = trim((string) ($rawItem['description'] ?? ''));
                 $quantity = filter_var($rawItem['quantity'] ?? 1, FILTER_VALIDATE_INT);
-                $unitPrice = filter_var($rawItem['unit_price'] ?? 0, FILTER_VALIDATE_FLOAT);
+                $unitPrice = parseVndAmount($rawItem['unit_price'] ?? 0);
                 $note = trim((string) ($rawItem['note'] ?? ''));
 
                 if ($itemName === '' && ($serviceId === false || $serviceId < 1)) {
                     continue;
+                }
+                if ($unitPrice === null || $unitPrice > 9999999999) {
+                    flash('error', 'Đơn giá hạng mục phải là số nguyên VND không vượt quá 9.999.999.999 ₫.');
+
+                    return Response::redirect(url('admin/tickets/create'));
                 }
 
                 $items[] = [
@@ -149,7 +154,7 @@ final class AdminTicketController extends Controller
                     'item_name' => $itemName,
                     'description' => $description !== '' ? $description : null,
                     'quantity' => ($quantity !== false && $quantity > 0) ? (int) $quantity : 1,
-                    'unit_price' => ($unitPrice !== false && $unitPrice >= 0) ? (float) $unitPrice : 0.0,
+                    'unit_price' => $unitPrice,
                     'note' => $note !== '' ? $note : null,
                 ];
             }
@@ -336,7 +341,7 @@ final class AdminTicketController extends Controller
         $itemName = trim((string) $request->input('item_name', ''));
         $description = trim((string) $request->input('description', ''));
         $quantity = filter_var($request->input('quantity', 1), FILTER_VALIDATE_INT);
-        $unitPrice = filter_var($request->input('unit_price', 0), FILTER_VALIDATE_FLOAT);
+        $unitPrice = parseVndAmount($request->input('unit_price', 0));
         $note = trim((string) $request->input('note', ''));
 
         if (
@@ -344,10 +349,9 @@ final class AdminTicketController extends Controller
             || ($serviceIdInput !== null && $serviceIdInput !== '' && ($serviceId === false || $serviceId < 1))
             || $quantity === false
             || $quantity < 1
-            || $unitPrice === false
-            || !is_finite((float) $unitPrice)
+            || $unitPrice === null
             || $unitPrice < 0
-            || $unitPrice > 999999999999.99
+            || $unitPrice > 9999999999
         ) {
             flash('error', 'Tên, số lượng hoặc đơn giá hạng mục không hợp lệ.');
 
@@ -362,7 +366,7 @@ final class AdminTicketController extends Controller
                 $itemName,
                 $description !== '' ? $description : null,
                 (int) $quantity,
-                (float) $unitPrice,
+                $unitPrice,
                 $note !== '' ? $note : null
             );
 
@@ -444,7 +448,7 @@ final class AdminTicketController extends Controller
         $itemName = trim((string) $request->input('item_name', ''));
         $description = trim((string) $request->input('description', ''));
         $quantity = filter_var($request->input('quantity', 1), FILTER_VALIDATE_INT);
-        $unitPrice = filter_var($request->input('unit_price', 0), FILTER_VALIDATE_FLOAT);
+        $unitPrice = parseVndAmount($request->input('unit_price', 0));
         $status = (string) $request->input('status', 'pending');
         $note = trim((string) $request->input('note', ''));
 
@@ -452,10 +456,9 @@ final class AdminTicketController extends Controller
             $itemName === ''
             || $quantity === false
             || $quantity < 1
-            || $unitPrice === false
-            || !is_finite((float) $unitPrice)
+            || $unitPrice === null
             || $unitPrice < 0
-            || $unitPrice > 999999999999.99
+            || $unitPrice > 9999999999
             || !array_key_exists($status, MaintenanceTicket::ITEM_STATUS_LABELS)
         ) {
             flash('error', 'Tên, số lượng, đơn giá hoặc trạng thái hạng mục không hợp lệ.');
@@ -471,7 +474,7 @@ final class AdminTicketController extends Controller
                 $itemName,
                 $description !== '' ? $description : null,
                 (int) $quantity,
-                (float) $unitPrice,
+                $unitPrice,
                 $status,
                 $note !== '' ? $note : null
             );
@@ -520,8 +523,8 @@ final class AdminTicketController extends Controller
             return Response::notFound();
         }
 
-        $discount = filter_var($request->input('discount', 0), FILTER_VALIDATE_FLOAT);
-        if ($discount === false || $discount < 0) {
+        $discount = parseVndAmount($request->input('discount', 0));
+        if ($discount === null || $discount < 0) {
             flash('error', 'Số tiền giảm giá không hợp lệ.');
 
             return Response::redirect(url('admin/tickets/' . $ticketId));
@@ -529,7 +532,7 @@ final class AdminTicketController extends Controller
 
         try {
             $invoiceModel = new Invoice(Database::connection($this->databaseConfig));
-            $invoiceModel->createOrSyncFromTicket((int) $ticketId, (float) $discount);
+            $invoiceModel->createOrSyncFromTicket((int) $ticketId, $discount);
             flash('success', 'Đã lập / cập nhật hóa đơn cho phiếu sửa chữa.');
         } catch (Throwable $e) {
             flash('error', 'Không thể lập hóa đơn: ' . $e->getMessage());
@@ -552,10 +555,10 @@ final class AdminTicketController extends Controller
 
         $method = (string) $request->input('payment_method', 'cash');
         $paymentStatus = (string) $request->input('payment_status', 'success');
-        $amount = filter_var($request->input('amount', 0), FILTER_VALIDATE_FLOAT);
+        $amount = parseVndAmount($request->input('amount', 0));
         $transactionCode = is_string($request->input('transaction_code')) ? $request->input('transaction_code') : null;
 
-        if ($amount === false || $amount <= 0) {
+        if ($amount === null || $amount <= 0) {
             flash('error', 'Vui lòng nhập số tiền thanh toán lớn hơn 0.');
 
             return Response::redirect(url('admin/tickets/' . $ticketId));
@@ -565,7 +568,7 @@ final class AdminTicketController extends Controller
             $result = (new Invoice(Database::connection($this->databaseConfig)))->recordPayment(
                 (int) $ticketId,
                 $method,
-                (float) $amount,
+                $amount,
                 $transactionCode,
                 $paymentStatus
             );
@@ -575,8 +578,8 @@ final class AdminTicketController extends Controller
                 flash(
                     'success',
                     $result['review_sent']
-                        ? 'Đã xác nhận thanh toán đủ và tự động gửi biểu mẫu đánh giá cho khách hàng.'
-                        : 'Đã xác nhận thanh toán đủ hóa đơn.'
+                        ? 'Đã đánh dấu hóa đơn đã thanh toán trong mô phỏng và tự động gửi biểu mẫu đánh giá.'
+                        : 'Đã đánh dấu hóa đơn đã thanh toán trong mô phỏng.'
                 );
             } else {
                 flash('success', 'Đã ghi nhận thanh toán một phần cho hóa đơn.');
@@ -610,7 +613,7 @@ final class AdminTicketController extends Controller
             );
             $statusLabel = Invoice::PAYMENT_STATUS_LABELS[$newStatus] ?? $newStatus;
             $invoiceLabel = Invoice::STATUS_LABELS[$result['invoice_status']] ?? $result['invoice_status'];
-            flash('success', 'Đã cập nhật giao dịch sang "' . $statusLabel . '" · Hóa đơn: ' . $invoiceLabel . '.');
+            flash('success', 'Đã cập nhật giao dịch sang "' . $statusLabel . '" trong mô phỏng · Hóa đơn: ' . $invoiceLabel . '.');
         } catch (Throwable $e) {
             flash('error', 'Không thể cập nhật trạng thái thanh toán: ' . $e->getMessage());
         }
