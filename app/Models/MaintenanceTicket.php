@@ -411,7 +411,8 @@ final class MaintenanceTicket
         int $adminId,
         string $newStatus,
         string $description,
-        ?int $completedMileage = null
+        ?int $completedMileage = null,
+        ?string $cancellationReason = null
     ): bool {
         if (!array_key_exists($newStatus, self::STATUS_LABELS)) {
             throw new InvalidArgumentException('Trạng thái sửa chữa không hợp lệ.');
@@ -441,6 +442,24 @@ final class MaintenanceTicket
             $allowedStatuses = self::allowedStatusTransitions($oldStatus);
             if (!array_key_exists($newStatus, $allowedStatuses)) {
                 throw new InvalidArgumentException('Không thể chuyển tiến trình sửa chữa từ trạng thái hiện tại sang trạng thái đã chọn.');
+            }
+
+            $cleanCancellationReason = '';
+            if ($newStatus === 'cancelled') {
+                $cleanCancellationReason = preg_replace(
+                    '/\A[\s\p{Z}]+|[\s\p{Z}]+\z/u',
+                    '',
+                    (string) $cancellationReason
+                );
+                if (!is_string($cleanCancellationReason)) {
+                    throw new InvalidArgumentException('Lý do hủy không hợp lệ.');
+                }
+                if ($oldStatus === 'diagnosing' && $cleanCancellationReason === '') {
+                    throw new InvalidArgumentException('Vui lòng nhập lý do hủy phiếu sửa chữa.');
+                }
+                if (mb_strlen($cleanCancellationReason, 'UTF-8') > 500) {
+                    throw new InvalidArgumentException('Lý do hủy không được vượt quá 500 ký tự.');
+                }
             }
 
             // Chuẩn bị cập nhật ticket
@@ -499,7 +518,13 @@ final class MaintenanceTicket
 
             // Ghi nhận lịch sử bảo dưỡng
             $statusLabel = self::STATUS_LABELS[$newStatus];
-            $desc = trim($description) !== '' ? trim($description) : "Chuyển trạng thái sang: {$statusLabel}";
+            if ($newStatus === 'cancelled') {
+                $desc = $cleanCancellationReason !== ''
+                    ? 'Lý do hủy: ' . $cleanCancellationReason
+                    : 'Phiếu sửa chữa đã được hủy.';
+            } else {
+                $desc = trim($description) !== '' ? trim($description) : "Chuyển trạng thái sang: {$statusLabel}";
+            }
             if ($newStatus === 'completed' && $completedMileage !== null && $completedMileage > 0) {
                 $desc .= " (Số km bàn giao: " . number_format($completedMileage, 0, ',', '.') . " km)";
             }
@@ -528,6 +553,7 @@ final class MaintenanceTicket
             $info = $notifInfo->fetch(PDO::FETCH_ASSOC);
             if ($info) {
                 $isCompleted = $newStatus === 'completed';
+                $isCancelled = $newStatus === 'cancelled';
                 $this->pdo->prepare(
                     'INSERT INTO notifications (user_id, title, content, type, is_read)
                      VALUES (:user_id, :title, :content, :type, 0)'
@@ -535,7 +561,9 @@ final class MaintenanceTicket
                     'user_id' => (int) $info['user_id'],
                     'title' => $isCompleted
                         ? 'Xe đã sửa chữa hoàn tất (' . $info['ticket_code'] . ')'
-                        : 'Tiến trình xe đã được cập nhật',
+                        : ($isCancelled
+                            ? 'Phiếu sửa chữa đã hủy (' . $info['ticket_code'] . ')'
+                            : 'Tiến trình xe đã được cập nhật'),
                     'content' => 'Phiếu sửa chữa ' . $info['ticket_code'] . ' cho xe '
                         . $info['brand_name'] . ' ' . $info['model'] . ' (' . $info['license_plate']
                         . ') đang ở trạng thái "' . $statusLabel . '". ' . $desc,
