@@ -78,7 +78,7 @@ require __DIR__ . '/../../partials/customer-header.php';
                     <legend>2. Chọn dịch vụ</legend>
                     <div class="form-actions form-actions-top"><button class="button" type="button" data-next>Tiếp tục</button></div>
                     <p class="panel-intro">Giá hiển thị là mức khởi điểm tại Hà Nội cho xe phổ thông; tổng tiền tạm tính, chưa gồm phần phát sinh do dòng xe, phụ tùng hoặc tình trạng thực tế. Gara xác nhận báo giá cuối cùng sau khi tiếp nhận xe.</p>
-                    <?php if (isset($errors['service_ids'])): ?><p class="field-error" role="alert"><?= e($errors['service_ids']) ?></p><?php endif; ?>
+                    <?php if (!empty($errors['service_ids'])): ?><p class="field-error" role="alert"><?= e(is_array($errors['service_ids']) ? implode(' ', $errors['service_ids']) : $errors['service_ids']) ?></p><?php endif; ?>
                     <div class="service-grid">
                         <?php foreach ($services as $service): ?>
                             <?php $serviceImage = service_image_url($service['image'] ?? null); ?>
