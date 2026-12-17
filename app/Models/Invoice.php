@@ -10,6 +10,8 @@ use Throwable;
 
 final class Invoice
 {
+    private const MAX_VND_AMOUNT = 9999999999;
+
     public const STATUS_LABELS = [
         'unpaid' => 'Chưa thanh toán',
         'partial' => 'Thanh toán một phần',
@@ -134,7 +136,7 @@ final class Invoice
     /**
      * Tạo mới hoặc đồng bộ hóa đơn chưa thanh toán từ các hạng mục của phiếu sửa chữa.
      */
-    public function createOrSyncFromTicket(int $ticketId, float $discount = 0.0): int
+    public function createOrSyncFromTicket(int $ticketId, int $discount = 0): int
     {
         if ($ticketId < 1) {
             throw new InvalidArgumentException('Phiếu sửa chữa không hợp lệ.');
@@ -189,12 +191,21 @@ final class Invoice
                 throw new InvalidArgumentException('Phiếu sửa chữa chưa có hạng mục hoặc dịch vụ nào để lập hóa đơn.');
             }
 
-            $subtotal = 0.0;
+            $subtotal = 0;
             $normalizedItems = [];
             foreach ($items as $item) {
                 $qty = max(1, (int) $item['quantity']);
-                $unitPrice = max(0.0, (float) $item['unit_price']);
-                $lineTotal = round($qty * $unitPrice, 2);
+                $unitPrice = parseVndAmount($item['unit_price']);
+                if ($unitPrice === null || $unitPrice < 0) {
+                    throw new InvalidArgumentException('Đơn giá hạng mục không hợp lệ.');
+                }
+                if ($unitPrice > intdiv(self::MAX_VND_AMOUNT, $qty)) {
+                    throw new InvalidArgumentException('Thành tiền hạng mục vượt quá giới hạn lưu trữ.');
+                }
+                $lineTotal = $qty * $unitPrice;
+                if ($lineTotal > self::MAX_VND_AMOUNT - $subtotal) {
+                    throw new InvalidArgumentException('Tổng hóa đơn vượt quá giới hạn lưu trữ.');
+                }
                 $subtotal += $lineTotal;
                 $normalizedItems[] = [
                     'item_name' => (string) $item['item_name'],
@@ -205,9 +216,8 @@ final class Invoice
                 ];
             }
 
-            $subtotal = round($subtotal, 2);
-            $appliedDiscount = round(min($subtotal, $discount), 2);
-            $totalAmount = round(max(0.0, $subtotal - $appliedDiscount), 2);
+            $appliedDiscount = min($subtotal, $discount);
+            $totalAmount = max(0, $subtotal - $appliedDiscount);
 
             $existingStmt = $this->pdo->prepare(
                 'SELECT id, status, amount_paid FROM invoices WHERE ticket_id = :ticket_id LIMIT 1 FOR UPDATE'
@@ -296,7 +306,7 @@ final class Invoice
     public function recordPayment(
         int $ticketId,
         string $paymentMethod,
-        float $amount,
+        int $amount,
         ?string $transactionCode = null,
         string $paymentStatus = 'success',
         ?string $idempotencyKey = null,
@@ -314,7 +324,7 @@ final class Invoice
             || ($requestFingerprint !== null && !preg_match('/\A[a-f0-9]{64}\z/', $requestFingerprint))) {
             throw new InvalidArgumentException('Khóa yêu cầu thanh toán không hợp lệ.');
         }
-        if ($amount < 0 || ($amount === 0.0 && $idempotencyKey === null)) {
+        if ($amount < 0 || ($amount === 0 && $idempotencyKey === null)) {
             throw new InvalidArgumentException('Số tiền thanh toán phải lớn hơn 0.');
         }
 
@@ -374,9 +384,12 @@ final class Invoice
                 throw new InvalidArgumentException('Hóa đơn này đã được thanh toán đủ.');
             }
 
-            $totalAmount = (float) $invoice['total_amount'];
-            $currentPaid = (float) $invoice['amount_paid'];
-            $remaining = round(max(0.0, $totalAmount - $currentPaid), 2);
+            $totalAmount = parseVndAmount($invoice['total_amount']);
+            $currentPaid = parseVndAmount($invoice['amount_paid']);
+            if ($totalAmount === null || $currentPaid === null) {
+                throw new InvalidArgumentException('Dữ liệu hóa đơn không phải số tiền VND nguyên.');
+            }
+            $remaining = max(0, $totalAmount - $currentPaid);
 
             if (
                 $paymentMethod === 'cash'
@@ -400,7 +413,8 @@ final class Invoice
                 ]);
                 $pendingCashPayment = $pendingCashStatement->fetch(PDO::FETCH_ASSOC);
                 if ($pendingCashPayment !== false) {
-                    if (round((float) $pendingCashPayment['amount'], 2) !== $remaining) {
+                    $pendingCashAmount = parseVndAmount($pendingCashPayment['amount']);
+                    if ($pendingCashAmount === null || $pendingCashAmount !== $remaining) {
                         throw new InvalidArgumentException(
                             'Đã có yêu cầu thanh toán tiền mặt đang chờ xử lý. Vui lòng liên hệ gara trước khi gửi yêu cầu khác.'
                         );
@@ -417,13 +431,13 @@ final class Invoice
                 }
             }
 
-            if ($idempotencyKey !== null && round($amount, 2) !== $remaining) {
+            if ($idempotencyKey !== null && $amount !== $remaining) {
                 throw new InvalidArgumentException('Số dư hóa đơn đã thay đổi. Hãy tải lại trang và thử lại.');
             }
             if ($amount <= 0) {
                 throw new InvalidArgumentException('Số tiền thanh toán phải lớn hơn 0.');
             }
-            $paidNow = round(min($amount, $remaining > 0 ? $remaining : $amount), 2);
+            $paidNow = min($amount, $remaining > 0 ? $remaining : $amount);
 
             if ($paidNow <= 0) {
                 throw new InvalidArgumentException('Số tiền còn lại cần thanh toán không hợp lệ.');
@@ -481,7 +495,7 @@ final class Invoice
     /**
      * Cập nhật trạng thái một giao dịch thanh toán và tự động đồng bộ lại trạng thái hóa đơn.
      *
-     * @return array{invoice_id: int, ticket_id: int, invoice_status: string, payment_status: string, amount_paid: float, review_sent: bool}
+     * @return array{invoice_id: int, ticket_id: int, invoice_status: string, payment_status: string, amount_paid: int, review_sent: bool}
      */
     public function updatePaymentStatus(
         int $paymentId,
@@ -534,7 +548,11 @@ final class Invoice
                 'id' => $paymentId,
             ]);
 
-            $syncResult = $this->recalculateInvoicePaymentTotals($invoiceId, $ticketId, (float) $row['total_amount']);
+            $totalAmount = parseVndAmount($row['total_amount']);
+            if ($totalAmount === null) {
+                throw new InvalidArgumentException('Dữ liệu hóa đơn không phải số tiền VND nguyên.');
+            }
+            $syncResult = $this->recalculateInvoicePaymentTotals($invoiceId, $ticketId, $totalAmount);
 
             $this->pdo->commit();
 
@@ -581,7 +599,10 @@ final class Invoice
                 "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE invoice_id = :invoice_id AND status = 'success'"
             );
             $paidSumStmt->execute(['invoice_id' => $invoiceId]);
-            $paidSum = round((float) $paidSumStmt->fetchColumn(), 2);
+            $paidSum = parseVndAmount($paidSumStmt->fetchColumn());
+            if ($paidSum === null) {
+                throw new InvalidArgumentException('Tổng giao dịch không phải số tiền VND nguyên.');
+            }
 
             if ($newStatus === 'cancelled') {
                 if ($paidSum > 0) {
@@ -591,7 +612,11 @@ final class Invoice
                     ->execute(['id' => $invoiceId]);
                 $finalStatus = 'cancelled';
             } else {
-                $syncResult = $this->recalculateInvoicePaymentTotals($invoiceId, (int) $invoice['ticket_id'], (float) $invoice['total_amount']);
+                $totalAmount = parseVndAmount($invoice['total_amount']);
+                if ($totalAmount === null) {
+                    throw new InvalidArgumentException('Dữ liệu hóa đơn không phải số tiền VND nguyên.');
+                }
+                $syncResult = $this->recalculateInvoicePaymentTotals($invoiceId, (int) $invoice['ticket_id'], $totalAmount);
                 $finalStatus = $syncResult['invoice_status'];
             }
 
@@ -607,15 +632,18 @@ final class Invoice
     }
 
     /**
-     * @return array{invoice_status: string, amount_paid: float, review_sent: bool}
+     * @return array{invoice_status: string, amount_paid: int, review_sent: bool}
      */
-    private function recalculateInvoicePaymentTotals(int $invoiceId, int $ticketId, float $totalAmount): array
+    private function recalculateInvoicePaymentTotals(int $invoiceId, int $ticketId, int $totalAmount): array
     {
         $sumStmt = $this->pdo->prepare(
             "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE invoice_id = :invoice_id AND status = 'success'"
         );
         $sumStmt->execute(['invoice_id' => $invoiceId]);
-        $amountPaid = round((float) $sumStmt->fetchColumn(), 2);
+        $amountPaid = parseVndAmount($sumStmt->fetchColumn());
+        if ($amountPaid === null) {
+            throw new InvalidArgumentException('Tổng giao dịch không phải số tiền VND nguyên.');
+        }
 
         if ($totalAmount <= 0 || $amountPaid >= $totalAmount) {
             $invoiceStatus = 'paid';

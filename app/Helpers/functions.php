@@ -9,6 +9,77 @@ if (!function_exists('e')) {
     }
 }
 
+if (!function_exists('parseVndAmount')) {
+    /**
+     * Chuyen gia tri tien nhap vao thanh so nguyen VND.
+     * Chap nhan ca so thu an, dau . ngan cach hang nghin va .00/cu,00 cu.
+     */
+    function parseVndAmount(mixed $value): ?int
+    {
+        if (!is_string($value) && !is_int($value) && !is_float($value)) {
+            return null;
+        }
+        if (is_float($value) && !is_finite($value)) {
+            return null;
+        }
+
+        $raw = trim(str_replace(["\u{00A0}", ' ', '₫'], '', (string) $value));
+        if ($raw === '') {
+            return null;
+        }
+
+        if (preg_match('/\A\d+\z/', $raw) === 1) {
+            $digits = $raw;
+        } elseif (preg_match('/\A\d{1,3}(?:\.\d{3})+\z/', $raw) === 1) {
+            $digits = str_replace('.', '', $raw);
+        } elseif (preg_match('/\A\d+,\d{1,2}\z/', $raw) === 1) {
+            [$whole, $fraction] = explode(',', $raw, 2);
+            if (trim($fraction, '0') !== '') {
+                return null;
+            }
+            $digits = $whole;
+        } elseif (preg_match('/\A\d+\.\d{1,2}\z/', $raw) === 1) {
+            [$whole, $fraction] = explode('.', $raw, 2);
+            if (trim($fraction, '0') !== '') {
+                return null;
+            }
+            $digits = $whole;
+        } else {
+            return null;
+        }
+
+        $digits = ltrim($digits, '0');
+        if ($digits === '') {
+            return 0;
+        }
+        if (strlen($digits) > 12) {
+            return null;
+        }
+
+        return (int) $digits;
+    }
+}
+
+if (!function_exists('formatCurrencyVND')) {
+    function formatCurrencyVND(mixed $amount): string
+    {
+        $integer = parseVndAmount($amount);
+        if ($integer === null) {
+            throw new InvalidArgumentException('Số tiền VND không hợp lệ.');
+        }
+
+        $digits = (string) $integer;
+        $parts = [];
+        while (strlen($digits) > 3) {
+            $parts[] = substr($digits, -3);
+            $digits = substr($digits, 0, -3);
+        }
+        $parts[] = $digits;
+
+        return implode('.', array_reverse($parts)) . ' ₫';
+    }
+}
+
 if (!function_exists('url')) {
     function url(string $path = ''): string
     {

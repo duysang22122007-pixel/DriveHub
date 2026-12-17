@@ -35,7 +35,7 @@ $paymentRequestIdentity = bin2hex(random_bytes(32));
     </h3>
     <p class="muted" style="margin:0;font-size:.88rem">
         <?= $isPayable
-            ? 'Vui lòng chọn thanh toán tiền mặt hoặc thẻ Demo.'
+            ? 'Vui lòng chọn thanh toán tiền mặt hoặc thẻ Demo. Đây chỉ là mô phỏng; website không kết nối ngân hàng hoặc xác minh giao dịch thực.'
             : 'Bạn có thể chọn trước hình thức thanh toán tiền mặt tại gara.' ?>
     </p>
 
@@ -62,7 +62,7 @@ $paymentRequestIdentity = bin2hex(random_bytes(32));
             <input type="radio" name="payment_method" value="bank_transfer"<?= $paymentFieldErrors !== [] ? ' checked' : '' ?> style="margin-top:3px;width:18px;height:18px;accent-color:#2563eb">
             <div>
                 <strong style="color:#123b5d;display:block">2. Thanh toán online (Thẻ Demo)</strong>
-                <small style="color:#667788;line-height:1.45">Mô phỏng thanh toán bằng Visa, Mastercard, American Express hoặc Discover.</small>
+                <small style="color:#667788;line-height:1.45">Mô phỏng thanh toán bằng Visa, Mastercard, American Express hoặc Discover; không gửi giao dịch đến ngân hàng.</small>
             </div>
         </label>
     </div>

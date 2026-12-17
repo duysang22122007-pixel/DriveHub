@@ -215,9 +215,22 @@ final class CustomerInvoiceController extends Controller
             return Response::redirect(url('invoices/' . $invoiceId));
         }
 
+        $totalAmount = parseVndAmount($invoice['total_amount']);
+        $amountPaid = parseVndAmount($invoice['amount_paid']);
+        if ($totalAmount === null || $amountPaid === null) {
+            flash('error', 'Dữ liệu hóa đơn không phải số tiền VND nguyên.');
+
+            return Response::redirect(url('invoices/' . $invoiceId));
+        }
+        $remaining = max(0, $totalAmount - $amountPaid);
+        if ($remaining <= 0 || $invoice['status'] === 'paid' || $invoice['status'] === 'cancelled') {
+            flash('error', 'Hóa đơn này không còn số tiền cần thanh toán.');
+
+            return Response::redirect(url('invoices/' . $invoiceId));
+        }
+
         try {
             if ($method === 'cash') {
-                $remaining = $this->remainingBalance($invoice);
                 $rawPaymentKey = $this->requestKey($request->input('payment_idempotency_key'));
                 if ($rawPaymentKey === null) {
                     throw new \InvalidArgumentException('Yêu cầu thanh toán tiền mặt không hợp lệ.');
@@ -568,7 +581,7 @@ final class CustomerInvoiceController extends Controller
      */
     private function demoPaymentFingerprint(
         int $invoiceId,
-        float $amount,
+        int $amount,
         ?int $savedMethodId,
         ?array $card,
         bool $saveNewMethod,
@@ -589,15 +602,15 @@ final class CustomerInvoiceController extends Controller
         ], JSON_THROW_ON_ERROR));
     }
 
-    private function requestAmount(mixed $value): ?float
+    private function requestAmount(mixed $value): ?int
     {
         if (!is_string($value) || !preg_match('/\A[0-9]+(?:\.[0-9]{2})\z/', $value)) {
             return null;
         }
 
-        $amount = filter_var($value, FILTER_VALIDATE_FLOAT);
+        $amount = parseVndAmount($value);
 
-        return $amount === false || $amount <= 0 ? null : round((float) $amount, 2);
+        return $amount === null || $amount <= 0 ? null : $amount;
     }
 
     private function requestKey(mixed $value): ?string
@@ -608,9 +621,15 @@ final class CustomerInvoiceController extends Controller
     /**
      * @param array<string, mixed> $invoice
      */
-    private function remainingBalance(array $invoice): float
+    private function remainingBalance(array $invoice): int
     {
-        return round(max(0.0, (float) $invoice['total_amount'] - (float) $invoice['amount_paid']), 2);
+        $totalAmount = parseVndAmount($invoice['total_amount']);
+        $amountPaid = parseVndAmount($invoice['amount_paid']);
+        if ($totalAmount === null || $amountPaid === null) {
+            throw new \InvalidArgumentException('Dữ liệu hóa đơn không phải số tiền VND nguyên.');
+        }
+
+        return max(0, $totalAmount - $amountPaid);
     }
 
     private function paymentMethodError(string $message, int $status, ?string $field = null): Response

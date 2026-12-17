@@ -162,6 +162,7 @@ $draftKey = '/admin/tickets/create' . ($selectedId ? '?appointment_id=' . (int) 
             <h2 class="panel-title">Tiếp nhận xe & Khởi tạo phiếu</h2>
             <p class="panel-description">Chọn lịch hẹn đã được xác nhận, ghi nhận tình trạng tiếp nhận và chọn các dịch vụ sửa chữa dự kiến.</p>
         </div>
+        <script src="<?= e(url('assets/vnd-format.js')) ?>" defer></script>
     </div>
     <div class="panel-body">
         <?php if (empty($availableAppointments) && empty($selectedAppointment)): ?>
@@ -285,7 +286,7 @@ $draftKey = '/admin/tickets/create' . ($selectedId ? '?appointment_id=' . (int) 
                                             <input type="number" class="item-qty-input" name="items[<?= (int) $idx ?>][quantity]" min="1" value="<?= (int) $item['quantity'] ?>" required style="text-align:center;">
                                         </td>
                                         <td>
-                                            <input type="number" class="item-price-input" name="items[<?= (int) $idx ?>][unit_price]" min="0" step="1000" value="<?= (float) $item['unit_price'] ?>" required style="text-align:right;">
+                                            <input type="text" inputmode="numeric" class="item-price-input" name="items[<?= (int) $idx ?>][unit_price]" data-vnd-input value="<?= e((string) (parseVndAmount($item['unit_price']) ?? 0)) ?>" required style="text-align:right;">
                                         </td>
                                         <td class="item-line-total" style="text-align:right;font-weight:700;color:#123b5d;padding-top:16px;">
                                             <?= number_format($lineTotal, 0, ',', '.') ?> ₫
@@ -351,7 +352,7 @@ $draftKey = '/admin/tickets/create' . ($selectedId ? '?appointment_id=' . (int) 
                             var lineCell = row.querySelector('.item-line-total');
 
                             var qty = Math.max(1, parseInt(qtyInput ? qtyInput.value : '1', 10) || 1);
-                            var price = Math.max(0, parseFloat(priceInput ? priceInput.value : '0') || 0);
+                            var price = Math.max(0, parseInt(String(priceInput ? priceInput.value : '0').replace(/\D/g, ''), 10) || 0);
                             var lineTotal = qty * price;
                             grandTotal += lineTotal;
 
@@ -447,12 +448,16 @@ $draftKey = '/admin/tickets/create' . ($selectedId ? '?appointment_id=' . (int) 
 
                         var tdPrice = document.createElement('td');
                         var priceInput = document.createElement('input');
-                        priceInput.type = 'number';
+                        priceInput.type = 'text';
+                        priceInput.inputMode = 'numeric';
                         priceInput.className = 'item-price-input';
                         priceInput.name = 'items[' + idx + '][unit_price]';
-                        priceInput.min = '0';
-                        priceInput.step = '1000';
-                        priceInput.value = String(Math.max(0, parseFloat(item.unit_price) || 0));
+                        priceInput.setAttribute('data-vnd-input', '');
+                        var legacyPrice = String(item.unit_price).match(/^(\d+)[,.](\d{1,2})$/);
+                        var itemPrice = legacyPrice
+                            ? (/[1-9]/.test(legacyPrice[2]) ? '' : legacyPrice[1])
+                            : String(item.unit_price).replace(/\D/g, '');
+                        priceInput.value = itemPrice === '' ? '' : String(Math.max(0, parseInt(itemPrice, 10) || 0));
                         priceInput.required = true;
                         priceInput.style.textAlign = 'right';
                         tdPrice.appendChild(priceInput);

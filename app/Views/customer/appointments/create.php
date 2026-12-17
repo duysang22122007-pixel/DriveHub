@@ -78,7 +78,7 @@ require __DIR__ . '/../../partials/customer-header.php';
                     <legend>2. Chọn dịch vụ</legend>
                     <div class="form-actions form-actions-top"><button class="button" type="button" data-next>Tiếp tục</button></div>
                     <p class="panel-intro">Giá hiển thị là mức khởi điểm tại Hà Nội cho xe phổ thông; tổng tiền tạm tính, chưa gồm phần phát sinh do dòng xe, phụ tùng hoặc tình trạng thực tế. Gara xác nhận báo giá cuối cùng sau khi tiếp nhận xe.</p>
-                    <?php if (isset($errors['service_ids'])): ?><p class="field-error" role="alert"><?= e($errors['service_ids']) ?></p><?php endif; ?>
+                    <?php if (!empty($errors['service_ids'])): ?><p class="field-error" role="alert"><?= e(is_array($errors['service_ids']) ? implode(' ', $errors['service_ids']) : $errors['service_ids']) ?></p><?php endif; ?>
                     <div class="service-grid">
                         <?php foreach ($services as $service): ?>
                             <?php $serviceImage = service_image_url($service['image'] ?? null); ?>
@@ -204,14 +204,15 @@ require __DIR__ . '/../../partials/customer-header.php';
                         </div>
                         <div style="margin-top:12px">
                             <span style="display:block;font-size:.86rem;font-weight:600;color:#123b5d;margin-bottom:8px">Phương thức thanh toán nhanh</span>
+                            <small style="display:block;margin-bottom:8px;color:#667788">Thông tin phương thức là minh họa cho đồ án; không kết nối cổng thanh toán hoặc ngân hàng thật.</small>
                             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
                                 <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #cbd6e1;border-radius:8px;background:#fff;cursor:pointer;font-size:.88rem;font-weight:600;color:#123b5d">
                                     <input type="radio" name="deposit_method" value="vnpay" checked style="accent-color:#2563eb">
-                                    <span>VNPay QR</span>
+                                    <span>VNPay QR (mẫu)</span>
                                 </label>
                                 <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #cbd6e1;border-radius:8px;background:#fff;cursor:pointer;font-size:.88rem;font-weight:600;color:#123b5d">
                                     <input type="radio" name="deposit_method" value="momo" style="accent-color:#2563eb">
-                                    <span>MoMo</span>
+                                    <span>MoMo (mẫu)</span>
                                 </label>
                                 <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #cbd6e1;border-radius:8px;background:#fff;cursor:pointer;font-size:.88rem;font-weight:600;color:#123b5d">
                                     <input type="radio" name="deposit_method" value="garage" style="accent-color:#2563eb">
