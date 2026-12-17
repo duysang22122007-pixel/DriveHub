@@ -124,6 +124,9 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $router->get('/repairs', [$customerInvoiceController, 'repairs'], [$authenticated, $customer]);
     $router->get('/invoices', [$customerInvoiceController, 'index'], [$authenticated, $customer]);
     $router->get('/invoices/{id}', [$customerInvoiceController, 'show'], [$authenticated, $customer]);
+    $router->get('/payment-methods', [$customerInvoiceController, 'paymentMethods'], [$authenticated, $customer]);
+    $router->post('/payment-methods', [$customerInvoiceController, 'storePaymentMethod'], [$authenticated, $customer, $verifyCsrf]);
+    $router->post('/payment-methods/{id}/delete', [$customerInvoiceController, 'deletePaymentMethod'], [$authenticated, $customer, $verifyCsrf]);
     $router->post('/invoices/{id}/pay', [$customerInvoiceController, 'pay'], [$authenticated, $customer, $verifyCsrf]);
 
     $router->get('/admin/customers', [$adminController, 'customers'], [$authenticated, $admin]);
