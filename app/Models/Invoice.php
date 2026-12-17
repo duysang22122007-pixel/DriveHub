@@ -107,6 +107,33 @@ final class Invoice
     }
 
     /**
+     * @return array{id: int, amount: float, status: string, request_fingerprint: string}|null
+     */
+    public function findPaymentByIdempotencyKey(int $invoiceId, string $idempotencyKey): ?array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT id, amount, status, request_fingerprint
+             FROM payments
+             WHERE invoice_id = :invoice_id AND idempotency_key = :idempotency_key
+             LIMIT 1'
+        );
+        $statement->execute([
+            'invoice_id' => $invoiceId,
+            'idempotency_key' => $idempotencyKey,
+        ]);
+        $payment = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return $payment === false
+            ? null
+            : [
+                'id' => (int) $payment['id'],
+                'amount' => (float) $payment['amount'],
+                'status' => (string) $payment['status'],
+                'request_fingerprint' => (string) $payment['request_fingerprint'],
+            ];
+    }
+
+    /**
      * Tạo mới hoặc đồng bộ hóa đơn chưa thanh toán từ các hạng mục của phiếu sửa chữa.
      */
     public function createOrSyncFromTicket(int $ticketId, int $discount = 0): int
@@ -274,22 +301,30 @@ final class Invoice
      * Ghi nhận thanh toán cho hóa đơn của phiếu sửa chữa.
      * Khi hóa đơn chuyển sang trạng thái 'paid', tự động gửi biểu mẫu đánh giá tới khách hàng.
      *
-     * @return array{invoice_status: string, payment_status: string, review_sent: bool}
+     * @return array{invoice_status: string, payment_status: string, review_sent: bool, idempotent_replay: bool}
      */
     public function recordPayment(
         int $ticketId,
         string $paymentMethod,
         int $amount,
         ?string $transactionCode = null,
-        string $paymentStatus = 'success'
+        string $paymentStatus = 'success',
+        ?string $idempotencyKey = null,
+        ?string $requestFingerprint = null
     ): array {
         if (!array_key_exists($paymentMethod, self::PAYMENT_METHOD_LABELS)) {
             throw new InvalidArgumentException('Phương thức thanh toán không hợp lệ.');
         }
-        if (!in_array($paymentStatus, ['pending', 'success'], true)) {
+        if (!in_array($paymentStatus, ['pending', 'success', 'failed'], true)
+            || ($paymentStatus === 'failed' && $idempotencyKey === null)) {
             throw new InvalidArgumentException('Trạng thái thanh toán khởi tạo không hợp lệ.');
         }
-        if ($amount <= 0) {
+        if (($idempotencyKey === null) !== ($requestFingerprint === null)
+            || ($idempotencyKey !== null && !preg_match('/\A[a-f0-9]{64}\z/', $idempotencyKey))
+            || ($requestFingerprint !== null && !preg_match('/\A[a-f0-9]{64}\z/', $requestFingerprint))) {
+            throw new InvalidArgumentException('Khóa yêu cầu thanh toán không hợp lệ.');
+        }
+        if ($amount < 0 || ($amount === 0 && $idempotencyKey === null)) {
             throw new InvalidArgumentException('Số tiền thanh toán phải lớn hơn 0.');
         }
 
@@ -312,6 +347,36 @@ final class Invoice
             if (!$invoice) {
                 throw new InvalidArgumentException('Vui lòng lập hóa đơn trước khi ghi nhận thanh toán.');
             }
+
+            $invoiceId = (int) $invoice['id'];
+            if ($idempotencyKey !== null && $requestFingerprint !== null) {
+                $existingStatement = $this->pdo->prepare(
+                    'SELECT request_fingerprint, status
+                     FROM payments
+                     WHERE invoice_id = :invoice_id AND idempotency_key = :idempotency_key
+                     LIMIT 1 FOR UPDATE'
+                );
+                $existingStatement->execute([
+                    'invoice_id' => $invoiceId,
+                    'idempotency_key' => $idempotencyKey,
+                ]);
+                $existingPayment = $existingStatement->fetch(PDO::FETCH_ASSOC);
+                if ($existingPayment !== false) {
+                    if (!hash_equals((string) $existingPayment['request_fingerprint'], $requestFingerprint)) {
+                        throw new InvalidArgumentException('Khóa yêu cầu đã được sử dụng cho nội dung khác.');
+                    }
+
+                    $this->pdo->commit();
+
+                    return [
+                        'invoice_status' => (string) $invoice['status'],
+                        'payment_status' => (string) $existingPayment['status'],
+                        'review_sent' => false,
+                        'idempotent_replay' => true,
+                    ];
+                }
+            }
+
             if ($invoice['status'] === 'cancelled') {
                 throw new InvalidArgumentException('Hóa đơn đã hủy, không thể thanh toán.');
             }
@@ -319,13 +384,59 @@ final class Invoice
                 throw new InvalidArgumentException('Hóa đơn này đã được thanh toán đủ.');
             }
 
-            $invoiceId = (int) $invoice['id'];
             $totalAmount = parseVndAmount($invoice['total_amount']);
             $currentPaid = parseVndAmount($invoice['amount_paid']);
             if ($totalAmount === null || $currentPaid === null) {
                 throw new InvalidArgumentException('Dữ liệu hóa đơn không phải số tiền VND nguyên.');
             }
             $remaining = max(0, $totalAmount - $currentPaid);
+
+            if (
+                $paymentMethod === 'cash'
+                && $paymentStatus === 'pending'
+                && $idempotencyKey !== null
+                && $trimmedTxCode !== ''
+            ) {
+                $pendingCashStatement = $this->pdo->prepare(
+                    "SELECT amount
+                     FROM payments
+                     WHERE invoice_id = :invoice_id
+                       AND payment_method = 'cash'
+                       AND transaction_code = :transaction_code
+                       AND status = 'pending'
+                     ORDER BY id ASC
+                     LIMIT 1 FOR UPDATE"
+                );
+                $pendingCashStatement->execute([
+                    'invoice_id' => $invoiceId,
+                    'transaction_code' => $trimmedTxCode,
+                ]);
+                $pendingCashPayment = $pendingCashStatement->fetch(PDO::FETCH_ASSOC);
+                if ($pendingCashPayment !== false) {
+                    $pendingCashAmount = parseVndAmount($pendingCashPayment['amount']);
+                    if ($pendingCashAmount === null || $pendingCashAmount !== $remaining) {
+                        throw new InvalidArgumentException(
+                            'Đã có yêu cầu thanh toán tiền mặt đang chờ xử lý. Vui lòng liên hệ gara trước khi gửi yêu cầu khác.'
+                        );
+                    }
+
+                    $this->pdo->commit();
+
+                    return [
+                        'invoice_status' => (string) $invoice['status'],
+                        'payment_status' => 'pending',
+                        'review_sent' => false,
+                        'idempotent_replay' => true,
+                    ];
+                }
+            }
+
+            if ($idempotencyKey !== null && $amount !== $remaining) {
+                throw new InvalidArgumentException('Số dư hóa đơn đã thay đổi. Hãy tải lại trang và thử lại.');
+            }
+            if ($amount <= 0) {
+                throw new InvalidArgumentException('Số tiền thanh toán phải lớn hơn 0.');
+            }
             $paidNow = min($amount, $remaining > 0 ? $remaining : $amount);
 
             if ($paidNow <= 0) {
@@ -333,14 +444,22 @@ final class Invoice
             }
 
             $paymentCode = 'TT-' . date('ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
+            $idempotencyColumns = $idempotencyKey !== null
+                ? ', idempotency_key, request_fingerprint'
+                : '';
+            $idempotencyValues = $idempotencyKey !== null
+                ? ', :idempotency_key, :request_fingerprint'
+                : '';
             $insPay = $this->pdo->prepare(
                 'INSERT INTO payments
-                    (invoice_id, payment_code, payment_method, provider, transaction_code, amount, status, paid_at)
+                    (invoice_id, payment_code, payment_method, provider, transaction_code'
+                    . $idempotencyColumns . ', amount, status, paid_at)
                  VALUES
-                    (:invoice_id, :payment_code, :payment_method, :provider, :transaction_code, :amount, :status, '
+                    (:invoice_id, :payment_code, :payment_method, :provider, :transaction_code'
+                    . $idempotencyValues . ', :amount, :status, '
                     . ($paymentStatus === 'success' ? 'NOW()' : 'NULL') . ')'
             );
-            $insPay->execute([
+            $paymentParameters = [
                 'invoice_id' => $invoiceId,
                 'payment_code' => $paymentCode,
                 'payment_method' => $paymentMethod,
@@ -348,7 +467,12 @@ final class Invoice
                 'transaction_code' => $trimmedTxCode !== '' ? $trimmedTxCode : null,
                 'amount' => $paidNow,
                 'status' => $paymentStatus,
-            ]);
+            ];
+            if ($idempotencyKey !== null && $requestFingerprint !== null) {
+                $paymentParameters['idempotency_key'] = $idempotencyKey;
+                $paymentParameters['request_fingerprint'] = $requestFingerprint;
+            }
+            $insPay->execute($paymentParameters);
 
             $syncResult = $this->recalculateInvoicePaymentTotals($invoiceId, $ticketId, $totalAmount);
 
@@ -358,6 +482,7 @@ final class Invoice
                 'invoice_status' => $syncResult['invoice_status'],
                 'payment_status' => $paymentStatus,
                 'review_sent' => $syncResult['review_sent'],
+                'idempotent_replay' => false,
             ];
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
@@ -762,7 +887,9 @@ final class Invoice
     public function paymentsForCustomer(int $customerId): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT p.*, inv.id AS invoice_id, inv.invoice_code, inv.total_amount AS invoice_total,
+            'SELECT p.id, p.invoice_id, p.payment_code, p.payment_method, p.provider,
+                    p.transaction_code, p.amount, p.status, p.paid_at, p.created_at,
+                    inv.id AS invoice_id, inv.invoice_code, inv.total_amount AS invoice_total,
                     inv.status AS invoice_status, t.ticket_code, t.appointment_id,
                     a.appointment_code, v.model, v.license_plate, b.name AS brand_name
              FROM payments AS p

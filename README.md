@@ -92,6 +92,7 @@ When Admin changes a confirmed appointment to `checked_in`, the appointment and 
 12. Ensure PHP can write to `storage/logs` and `public/assets/images/vehicle-catalog`.
 13. In phpMyAdmin, select/import `database/phpmyadmin_setup.sql` after backing up `autocare_hub`. It safely creates the FAQ and contact-message tables if missing and inserts the initial FAQs only once. Do not import `database/schema.sql` into the existing database.
 14. Back up `autocare_hub` and apply `database/migrations/20261205_vehicle_messages.sql` to enable the vehicle-specific customer/Admin mailbox. Existing vehicles, repair tickets, notifications, and appointment data are retained.
+15. Before enabling customer Demo card payments, verify the `autocare_hub` schema and a restorable backup, then apply `database/migrations/20261215_demo_payment_methods.sql` once. It creates account-scoped Demo methods and adds nullable idempotency fields/indexes to `payments`; if any statement fails, stop and inspect `INFORMATION_SCHEMA` before retrying because MySQL DDL can persist partially. Use only fake Demo card data; full card numbers and CVCs are not stored.
 
 The root `index.php` and root `.htaccess` support Laragon's folder-based local URL, including mapping `/assets/...` requests to `public/assets/`. For deployment, use `public/` as the document root; the root rules also deny direct requests to application source and configuration paths.
 
