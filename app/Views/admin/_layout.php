@@ -56,6 +56,7 @@ $adminNavGroups = [
     ],
     'Hỗ trợ' => [
         ['key' => 'faq', 'label' => 'Câu hỏi thường gặp', 'href' => url('admin/faq'), 'icon' => 'faq'],
+        ['key' => 'contacts', 'label' => 'Nội dung liên hệ', 'href' => url('admin/contacts'), 'icon' => 'customers'],
     ],
     'Danh mục xe' => [
         ['key' => 'brands', 'label' => 'Hãng xe', 'href' => url('admin/brands'), 'icon' => 'brand'],

@@ -9,7 +9,7 @@ $customerHeaderOnHome = ($customerHeaderOnHome ?? false) === true;
 $customerHeaderBookingStepTwo = ($customerHeaderBookingStepTwo ?? false) === true;
 $customerHeaderHomeUrl = $customerHeaderRole === 'admin'
     ? url('admin')
-    : ($customerHeaderRole === 'customer' ? url('customer') : url('services'));
+    : ($customerHeaderRole === 'customer' ? url('customer') : url());
 $customerSectionHref = static function (string $section) use (
     $customerHeaderHomeUrl,
     $customerHeaderOnHome,
@@ -21,7 +21,7 @@ $customerSectionHref = static function (string $section) use (
 
     return $customerHeaderRole === 'customer'
         ? $customerHeaderHomeUrl . '#' . $section
-        : url('services');
+        : url() . '#' . $section;
 };
 $customerServicesHref = $customerHeaderBookingStepTwo
     ? url('appointments/create?step=2')

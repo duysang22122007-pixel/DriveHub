@@ -220,6 +220,15 @@
                 } catch (error) {
                     console.error('Unable to track the submitted form draft.', error);
                 }
+                if (form.dataset.submitting === 'true') {
+                    return;
+                }
+                form.dataset.submitting = 'true';
+                form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((control) => {
+                    if (control instanceof HTMLButtonElement || control instanceof HTMLInputElement) {
+                        control.disabled = true;
+                    }
+                });
             });
         });
     });

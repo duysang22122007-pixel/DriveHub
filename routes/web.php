@@ -45,7 +45,7 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $customer = new RequireRole('customer');
     $admin = new RequireRole('admin');
 
-    $router->get('/', [$authController, 'dashboard'], [$authenticated]);
+    $router->get('/', [$homeController, 'index']);
     $router->get('/register', [$authController, 'showRegister'], [$guestOnly]);
     $router->post('/register', [$authController, 'register'], [$guestOnly, $verifyCsrf]);
     $router->get('/login', [$authController, 'showLogin'], [$guestOnly]);
@@ -133,6 +133,8 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $router->get('/admin/customers/{id}/detail', [$adminController, 'customerDetail'], [$authenticated, $admin]);
     $router->get('/admin/customers/{id}', [$adminController, 'showCustomer'], [$authenticated, $admin]);
     $router->post('/admin/customers/{id}/status', [$adminController, 'updateCustomerStatus'], [$authenticated, $admin, $verifyCsrf]);
+    $router->get('/admin/contacts', [$adminController, 'contacts'], [$authenticated, $admin]);
+    $router->post('/admin/contacts/{id}/status', [$adminController, 'updateContactStatus'], [$authenticated, $admin, $verifyCsrf]);
     $router->get('/admin/vehicles', [$adminVehicleController, 'index'], [$authenticated, $admin]);
     $router->get('/admin/vehicles/{customerId}/create', [$adminVehicleController, 'create'], [$authenticated, $admin]);
     $router->post('/admin/vehicles/{customerId}', [$adminVehicleController, 'store'], [$authenticated, $admin, $verifyCsrf]);

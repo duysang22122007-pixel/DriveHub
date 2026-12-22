@@ -17,7 +17,7 @@ declare(strict_types=1);
 <canvas class="auth-waves" aria-hidden="true"></canvas>
 <main class="auth-layout">
     <section class="auth-intro" aria-label="Giới thiệu DriveHub">
-        <a class="auth-brand" href="<?= e(url('services')) ?>" aria-label="DriveHub - Dịch vụ">
+        <a class="auth-brand" href="<?= e(url()) ?>" aria-label="DriveHub - Trang chủ">
             <span class="auth-brand-icon" aria-hidden="true">D</span>
             <span class="auth-brand-name">DRIVEHUB</span>
             <span class="auth-eyebrow">Smart Automotive Management</span>
