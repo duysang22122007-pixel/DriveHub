@@ -26,6 +26,9 @@ Ngay: 2026-12-22
 | `routes/web.php` | Route admin | Chua co route quan ly lien he | Them GET/POST `/admin/contacts` |
 | `app/Views/admin/contacts/index.php` | View moi | Chua co giao dien quan ly lien he | Them bang lien he, loc va cap nhat trang thai |
 | `app/Views/admin/_layout.php` | Sidebar | Chua co muc lien he | Them menu "Nội dung liên hệ" |
+| `app/Views/admin/faq/index.php` | Nut sua FAQ | JSON duoc noi truc tiep vao thuoc tinh `onclick`, lam hong HTML attribute voi dau nhay va tao nguy co attribute XSS | Chuyen du lieu sang `data-*` duoc escape HTML va gan click handler bang JavaScript |
+| `routes/web.php` | Route `/` | Trang chu cong khai bi middleware dang nhap bao ve, khach moi bi day vao luong dashboard | Tro route goc toi homepage cong khai; cac route customer/admin van giu middleware |
+| `app/Views/partials/customer-header.php`, `app/Views/auth/login.php`, `app/Views/auth/register.php` | Link logo va dieu huong guest | Link trang chu cua khach vang lai dan toi trang dich vu thay vi homepage | Chuyen logo va lien ket section guest ve homepage |
 
 ## C. File da chinh sua
 
@@ -37,6 +40,14 @@ Ngay: 2026-12-22
 - `app/Views/admin/_layout.php`
 - `app/Views/admin/contacts/index.php`
 - `routes/web.php`
+- `app/Views/admin/faq/index.php`
+- `app/Views/partials/customer-header.php`
+- `app/Views/auth/login.php`
+- `app/Views/auth/register.php`
+- `public/index.php`
+- `public/assets/auth.js`
+- `public/assets/form-drafts.js`
+- `README.md`
 
 ## D. Chuc nang da nang cap
 
@@ -48,6 +59,8 @@ Ngay: 2026-12-22
 - Them security headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`.
 - Them loading state va chan submit kep cho form qua JavaScript dung chung.
 - Dat URL ung dung tu dong theo script location neu `.env` khong khai bao `APP_URL`, tranh loi tai nguyen khi chay bang PHP built-in server hoac Laragon.
+- Mo homepage marketing cho khach vang lai tai `/`, giu nguyen bao ve dang nhap/phan quyen cho dashboard va cac tinh nang theo role; cap nhat dieu huong logo va README.
+- Sua nut sua FAQ de noi dung co dau nhay/markup duoc nap chinh xac va khong bi dien truc tiep vao JavaScript inline.
 - Khi dua thay doi len `main` moi nhat, giu nguyen luong thanh toan Demo/idempotency da co tren `main`; khong ghi de cac tinh nang da merge sau PR #71.
 
 ## E. Thay doi database
@@ -67,6 +80,10 @@ Ngay: 2026-12-22
 | Bai kiem tra | Ket qua |
 |---|---|
 | PHP lint toan bo `*.php` | PASS |
+| PHP lint lai sau cap nhat homepage/FAQ | PASS - 112 files |
+| PHP diagnostics cho `app/Views/admin/faq/index.php` | PASS - khong co diagnostics |
+| Render FAQ voi dau nhay, the HTML va chuoi thuoc tinh doc hai | PASS - du lieu duoc encode trong `data-*`, khong con inline `onclick` |
+| JavaScript syntax `auth.js`, `form-drafts.js` | PASS |
 | Ket noi MySQL live `autocare_hub` | PASS |
 | Hien thi danh sach 27 bang live | PASS |
 | GET `/login` | PASS |
@@ -79,6 +96,8 @@ Ngay: 2026-12-22
 | Trang dang nhap bang Playwright browser | PASS - trang va form hien thi dung |
 | Dang nhap sai bang browser | PASS - hien thong bao loi va HTTP 422 |
 | Security headers tren HTTP response | PASS |
+| GET `/` homepage cong khai | PASS - HTTP 200 |
+| GET `/login`, `/services` | PASS - HTTP 200 |
 | Responsive visual bang screenshot desktop | PASS - trang dang nhap co layout desktop ro rang |
 | JavaScript console | PASS - khong co loi tai nguyen sau khi dat APP_URL tu dong |
 | Full login/CRUD bang tai khoan that | NOT TESTED - khong su dung tai khoan that de thay doi du lieu |

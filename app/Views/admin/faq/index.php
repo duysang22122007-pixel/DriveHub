@@ -130,14 +130,17 @@ ob_start();
                                 <td><span class="status <?= e($statusClass) ?>"><?= e($statusLabel) ?></span></td>
                                 <td>
                                     <div class="actions">
-                                        <button class="button secondary small" type="button" onclick="editFaq(
-                                            <?= (int) $faq['id'] ?>,
-                                            <?= json_encode($faq['question']) ?>,
-                                            <?= json_encode($faq['answer']) ?>,
-                                            <?= json_encode($faq['category'] ?? '') ?>,
-                                            <?= (int) $faq['sort_order'] ?>,
-                                            <?= (int) $faq['status'] ?>
-                                        )">Sửa</button>
+                                        <button
+                                            class="button secondary small"
+                                            type="button"
+                                            data-edit-faq
+                                            data-id="<?= (int) $faq['id'] ?>"
+                                            data-question="<?= e($faq['question']) ?>"
+                                            data-answer="<?= e($faq['answer']) ?>"
+                                            data-category="<?= e($faq['category'] ?? '') ?>"
+                                            data-sort-order="<?= (int) $faq['sort_order'] ?>"
+                                            data-status="<?= (int) $faq['status'] ?>"
+                                        >Sửa</button>
                                         <form method="post" action="<?= e(url('admin/faq/' . (int) $faq['id'] . '/toggle')) ?>" style="display:inline;" onsubmit="return confirm('Bạn có chắc muốn <?= (int) $faq['status'] === 1 ? 'ẩn' : 'hiện lại' ?> câu hỏi này?');">
                                             <?= csrf_field() ?>
                                             <button class="button small" type="submit"><?= (int) $faq['status'] === 1 ? 'Ẩn' : 'Hiện' ?></button>
@@ -169,6 +172,19 @@ function editFaq(id, question, answer, category, sortOrder, status) {
     document.querySelector('button[type="submit"]').textContent = 'Cập nhật câu hỏi';
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+
+document.querySelectorAll('[data-edit-faq]').forEach(function (button) {
+    button.addEventListener('click', function () {
+        editFaq(
+            Number(button.dataset.id),
+            button.dataset.question || '',
+            button.dataset.answer || '',
+            button.dataset.category || '',
+            Number(button.dataset.sortOrder),
+            Number(button.dataset.status)
+        );
+    });
+});
 </script>
 
 <?php

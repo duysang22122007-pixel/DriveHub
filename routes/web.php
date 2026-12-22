@@ -45,7 +45,7 @@ return static function (Router $router, array $databaseConfig, array $garageConf
     $customer = new RequireRole('customer');
     $admin = new RequireRole('admin');
 
-    $router->get('/', [$authController, 'dashboard'], [$authenticated]);
+    $router->get('/', [$homeController, 'index']);
     $router->get('/register', [$authController, 'showRegister'], [$guestOnly]);
     $router->post('/register', [$authController, 'register'], [$guestOnly, $verifyCsrf]);
     $router->get('/login', [$authController, 'showLogin'], [$guestOnly]);
