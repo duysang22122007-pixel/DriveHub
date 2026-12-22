@@ -443,6 +443,19 @@ final class Invoice
                 throw new InvalidArgumentException('Số tiền còn lại cần thanh toán không hợp lệ.');
             }
 
+            $pendingPayment = $this->pdo->prepare(
+                'SELECT id FROM payments
+                 WHERE invoice_id = :invoice_id AND status = :status
+                 LIMIT 1'
+            );
+            $pendingPayment->execute([
+                'invoice_id' => $invoiceId,
+                'status' => 'pending',
+            ]);
+            if ($pendingPayment->fetchColumn() !== false) {
+                throw new InvalidArgumentException('Hóa đơn đang có một giao dịch thanh toán chờ xác nhận. Vui lòng cập nhật giao dịch này trước khi tạo yêu cầu mới.');
+            }
+
             $paymentCode = 'TT-' . date('ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
             $idempotencyColumns = $idempotencyKey !== null
                 ? ', idempotency_key, request_fingerprint'

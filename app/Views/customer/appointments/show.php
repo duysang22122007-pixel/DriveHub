@@ -338,7 +338,7 @@ require __DIR__ . '/../../partials/customer-header.php';
                             <?= csrf_field() ?>
                             <div style="margin-bottom:10px">
                                 <label style="display:block;margin-bottom:4px;font-size:.8rem;font-weight:700;color:#526678">Lý do hủy (không bắt buộc)</label>
-                                <textarea name="cancellation_reason" maxlength="500" placeholder="Nhập lý do hủy nếu có…" style="width:100%;min-height:80px;padding:8px 10px;border:1px solid #d1dbe5;border-radius:8px;font:inherit;font-size:.86rem;resize:vertical;box-sizing:border-box"><?= $cancellationStatus === 'rejected' ? e($appointment['cancellation_reason']) : '' ?></textarea>
+                                <textarea name="cancellation_reason" maxlength="500" required placeholder="Bắt buộc nhập lý do hủy" style="width:100%;min-height:80px;padding:8px 10px;border:1px solid #d1dbe5;border-radius:8px;font:inherit;font-size:.86rem;resize:vertical;box-sizing:border-box"><?= $cancellationStatus === 'rejected' ? e($appointment['cancellation_reason']) : '' ?></textarea>
                             </div>
                             <div style="display:grid;gap:8px">
                                 <button class="button secondary" type="submit" name="cancel_mode" value="request" style="width:100%;background:#fff1e6;color:#c2410c;border-color:#fed7aa" onclick="return confirm('Cập nhật trạng thái Muốn hủy lịch cho lịch hẹn này?');">Cập nhật: Muốn hủy lịch</button>

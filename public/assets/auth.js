@@ -375,4 +375,17 @@
         button.setAttribute('aria-pressed', String(showPassword));
         button.setAttribute('aria-label', showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
     });
+
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || form.dataset.submitting === 'true') {
+            return;
+        }
+        form.dataset.submitting = 'true';
+        form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((control) => {
+            if (control instanceof HTMLButtonElement || control instanceof HTMLInputElement) {
+                control.disabled = true;
+            }
+        });
+    });
 })();

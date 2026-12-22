@@ -107,6 +107,24 @@ final class AuthController extends Controller
         $password = $request->input('password');
         $errors = [];
 
+        $now = time();
+        $attemptKey = 'login_attempt_' . hash('sha256', $email);
+        $attempt = $_SESSION[$attemptKey] ?? null;
+        if (!is_array($attempt) || !isset($attempt['count'], $attempt['until'])) {
+            $attempt = ['count' => 0, 'until' => 0];
+        }
+        if ((int) $attempt['until'] > $now && (int) $attempt['count'] >= 5) {
+            $minutes = max(1, (int) ceil(((int) $attempt['until'] - $now) / 60));
+            return $this->view('auth/login', [
+                'errors' => ['credentials' => 'Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau ' . $minutes . ' phút.'],
+                'old' => ['email' => $email],
+                'success' => null,
+            ], 429);
+        }
+        if ((int) $attempt['until'] <= $now) {
+            $attempt = ['count' => 0, 'until' => 0];
+        }
+
         if (!Validator::email($email) || strlen($email) > 150) {
             $errors['email'] = 'Vui lòng nhập email hợp lệ.';
         }
@@ -126,12 +144,20 @@ final class AuthController extends Controller
         $user = $users->findByEmail($email);
 
         if ($user === null || $user['status'] !== 'active' || !password_verify($password, $user['password'])) {
+            $attempt['count'] = (int) $attempt['count'] + 1;
+            if ((int) $attempt['count'] >= 5) {
+                $attempt['until'] = $now + 900;
+            }
+            $_SESSION[$attemptKey] = $attempt;
+
             return $this->view('auth/login', [
                 'errors' => ['credentials' => 'Email hoặc mật khẩu không chính xác.'],
                 'old' => ['email' => $email],
                 'success' => null,
             ], 422);
         }
+
+        unset($_SESSION[$attemptKey]);
 
         if (password_needs_rehash($user['password'], PASSWORD_DEFAULT)) {
             $users->updatePasswordHash((int) $user['id'], password_hash($password, PASSWORD_DEFAULT));

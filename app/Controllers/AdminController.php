@@ -9,6 +9,7 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Validator;
+use App\Models\ContactMessage;
 use App\Models\Customer;
 use App\Models\VehicleBrand;
 use App\Models\Vehicle;
@@ -30,6 +31,44 @@ final class AdminController extends Controller
      */
     public function __construct(private readonly array $databaseConfig)
     {
+    }
+
+    public function contacts(Request $request): Response
+    {
+        $keyword = trim((string) $request->input('q', ''));
+        $status = (string) $request->input('status', '');
+        $page = filter_var($request->input('page', 1), FILTER_VALIDATE_INT);
+        $page = is_int($page) && $page > 0 ? $page : 1;
+        $result = (new ContactMessage(Database::connection($this->databaseConfig)))
+            ->page($keyword, $status, $page, 20);
+
+        return $this->view('admin/contacts/index', [
+            'items' => $result['items'],
+            'total' => $result['total'],
+            'page' => $page,
+            'perPage' => 20,
+            'keyword' => $keyword,
+            'statusFilter' => $status,
+            'success' => flash('success'),
+            'error' => flash('error'),
+        ]);
+    }
+
+    /**
+     * @param array<string,string> $parameters
+     */
+    public function updateContactStatus(Request $request, array $parameters): Response
+    {
+        $id = filter_var($parameters['id'] ?? null, FILTER_VALIDATE_INT);
+        $status = $request->input('status');
+        if ($id === false || $id < 1 || !is_string($status)) {
+            flash('error', 'Yêu cầu cập nhật liên hệ không hợp lệ.');
+            return Response::redirect(url('admin/contacts'));
+        }
+        $updated = (new ContactMessage(Database::connection($this->databaseConfig)))
+            ->updateStatus((int) $id, $status);
+        flash($updated ? 'success' : 'error', $updated ? 'Đã cập nhật trạng thái nội dung liên hệ.' : 'Không tìm thấy nội dung liên hệ.');
+        return Response::redirect(url('admin/contacts'));
     }
 
     public function customers(Request $request): Response

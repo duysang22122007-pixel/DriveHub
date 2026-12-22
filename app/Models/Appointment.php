@@ -694,6 +694,9 @@ final class Appointment
         }
 
         $cleanReason = ($reason !== null && trim($reason) !== '') ? trim($reason) : null;
+        if ($cleanReason === null) {
+            throw new \InvalidArgumentException('Vui lòng nhập lý do hủy lịch.');
+        }
 
         $this->pdo->beginTransaction();
         try {
