@@ -144,7 +144,7 @@ ob_start();
         <div class="panel-head">
             <div>
                 <h2 class="panel-title" id="monthly-revenue-title">Doanh thu theo tháng</h2>
-                <p class="panel-description">Tổng giá trị giao dịch được ghi nhận ở trạng thái thành công trong mô phỏng; không xác minh thanh toán thực tế.</p>
+                <p class="panel-description">Tổng giá trị giao dịch đã được ghi nhận là thành công trong sổ thanh toán.</p>
             </div>
         </div>
         <div class="panel-body">

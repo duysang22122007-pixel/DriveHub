@@ -34,6 +34,11 @@ try {
     ini_set('log_errors', '1');
     ini_set('error_log', BASE_PATH . '/storage/logs/php-error.log');
 
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: geolocation=(), camera=(), microphone=()');
+
     if (session_status() === PHP_SESSION_NONE) {
         session_set_cookie_params([
             'httponly' => true,

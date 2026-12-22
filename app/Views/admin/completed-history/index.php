@@ -38,7 +38,7 @@ ob_start();
         <p class="metric-note">Tổng lịch hẹn / phiếu sửa chữa hoàn tất</p>
     </article>
     <article class="metric revenue">
-        <div class="metric-top"><p class="metric-label">Giao dịch thành công (demo)</p></div>
+        <div class="metric-top"><p class="metric-label">Giao dịch thành công</p></div>
         <p class="metric-value"><?= e(number_format((float) $summary['total_revenue'], 0, ',', '.')) ?> ₫</p>
         <p class="metric-note">Giá trị giao dịch được ghi nhận; không xác minh tiền đã nhận thực tế</p>
     </article>

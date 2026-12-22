@@ -148,26 +148,15 @@ final class CustomerInvoiceController extends Controller
                 );
                 flash('success', 'Đã ghi nhận yêu cầu thanh toán tiền mặt tại gara. Vui lòng thanh toán tại quầy thu ngân.');
             } else {
-                $billingName = trim((string) $request->input('billing_name', ''));
-                $cardNumber = preg_replace('/\s+/', '', (string) $request->input('card_number', ''));
-                $cardExpiry = trim((string) $request->input('card_expiry', ''));
-                $cardCvc = trim((string) $request->input('card_cvc', ''));
-
-                if ($billingName === '' || $cardNumber === '' || strlen($cardNumber) < 12 || $cardExpiry === '' || $cardCvc === '') {
-                    flash('error', 'Vui lòng nhập đầy đủ thông tin thanh toán online (Họ tên, Số thẻ, Ngày hết hạn và Mã bảo mật).');
-
-                    return Response::redirect(url('invoices/' . $invoiceId));
-                }
-
-                $txCode = 'ONLINE-' . $invoice['invoice_code'] . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
+                $txCode = 'BANK-' . $invoice['invoice_code'];
                 $invoiceModel->recordPayment(
                     (int) $invoice['ticket_id'],
                     'bank_transfer',
                     $remaining,
                     $txCode,
-                    'success'
+                    'pending'
                 );
-                flash('success', 'Giao dịch thanh toán demo đã được mô phỏng thành công; hệ thống không xác minh giao dịch ngân hàng thực.');
+                flash('success', 'Đã ghi nhận yêu cầu chuyển khoản chờ xác nhận. Vui lòng sử dụng mã giao dịch hiển thị để thanh toán và chờ Admin xác nhận.');
             }
         } catch (\InvalidArgumentException $exception) {
             flash('error', $exception->getMessage());

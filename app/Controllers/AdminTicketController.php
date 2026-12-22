@@ -581,8 +581,8 @@ final class AdminTicketController extends Controller
                 flash(
                     'success',
                     $result['review_sent']
-                        ? 'Đã đánh dấu hóa đơn đã thanh toán trong mô phỏng và tự động gửi biểu mẫu đánh giá.'
-                        : 'Đã đánh dấu hóa đơn đã thanh toán trong mô phỏng.'
+                        ? 'Đã xác nhận thanh toán và tự động gửi biểu mẫu đánh giá.'
+                        : 'Đã xác nhận thanh toán hóa đơn.'
                 );
             } else {
                 flash('success', 'Đã ghi nhận thanh toán một phần cho hóa đơn.');
@@ -616,7 +616,7 @@ final class AdminTicketController extends Controller
             );
             $statusLabel = Invoice::PAYMENT_STATUS_LABELS[$newStatus] ?? $newStatus;
             $invoiceLabel = Invoice::STATUS_LABELS[$result['invoice_status']] ?? $result['invoice_status'];
-            flash('success', 'Đã cập nhật giao dịch sang "' . $statusLabel . '" trong mô phỏng · Hóa đơn: ' . $invoiceLabel . '.');
+            flash('success', 'Đã cập nhật giao dịch sang "' . $statusLabel . '" · Hóa đơn: ' . $invoiceLabel . '.');
         } catch (Throwable $e) {
             flash('error', 'Không thể cập nhật trạng thái thanh toán: ' . $e->getMessage());
         }

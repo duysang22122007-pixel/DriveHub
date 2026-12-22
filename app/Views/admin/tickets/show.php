@@ -504,7 +504,7 @@ ob_start();
                     <?php if ($invoice['status'] !== 'paid' && $invoice['status'] !== 'cancelled'): ?>
                         <div style="background:#f4f8ff;border:1px solid #bfdbfe;border-radius:8px;padding:16px;margin-bottom:16px;">
                             <h3 style="margin:0 0 8px;font-size:14px;color:#123b5d;">Ghi nhận thanh toán</h3>
-                            <p style="margin:0 0 12px;font-size:13px;color:#475569;">Đây là luồng demo; trạng thái thành công chỉ mô phỏng và không xác minh tiền đã vào tài khoản. Khi hóa đơn chuyển sang đã thanh toán, hệ thống sẽ tự động gửi biểu mẫu đánh giá.</p>
+                            <p style="margin:0 0 12px;font-size:13px;color:#475569;">Chỉ chọn trạng thái thành công sau khi đã xác nhận thu tiền. Khi hóa đơn chuyển sang đã thanh toán, hệ thống tự động gửi biểu mẫu đánh giá.</p>
                             <form method="post" action="<?= e(url('admin/tickets/' . (int) $ticket['id'] . '/payment')) ?>" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:end;">
                                 <?= csrf_field() ?>
                                 <div>
@@ -522,7 +522,7 @@ ob_start();
                                 <div>
                                     <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Trạng thái GD</label>
                                     <select name="payment_status" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
-                                        <option value="success">Thành công (mô phỏng)</option>
+                                        <option value="success">Thành công</option>
                                         <option value="pending">Chờ xác nhận</option>
                                     </select>
                                 </div>

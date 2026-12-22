@@ -152,7 +152,7 @@ ob_start();
                 <div class="panel-head">
                     <div>
                         <h2 class="panel-title">Ghi nhận thanh toán</h2>
-                        <p class="panel-description">Còn phải thu: <strong><?= number_format($remaining, 0, ',', '.') ?> ₫</strong>. DriveHub demo: trạng thái giao dịch không xác minh tiền đã vào tài khoản.</p>
+                        <p class="panel-description">Còn phải thu: <strong><?= number_format($remaining, 0, ',', '.') ?> ₫</strong>. Chỉ ghi nhận thành công khi đã xác nhận tiền thực tế.</p>
                     </div>
                 </div>
                 <div class="panel-body">
@@ -173,7 +173,7 @@ ob_start();
                         <div class="field">
                             <label for="pay-status">Trạng thái giao dịch</label>
                             <select id="pay-status" name="payment_status">
-                                <option value="success">Thành công (mô phỏng)</option>
+                                <option value="success">Thành công</option>
                                 <option value="pending">Chờ xác nhận</option>
                             </select>
                         </div>
@@ -216,7 +216,7 @@ ob_start();
                         <button class="button secondary" type="submit" style="width:100%;">Khôi phục hóa đơn</button>
                     </form>
                 <?php else: ?>
-                    <p class="muted" style="margin:0;">Hóa đơn có giao dịch ở trạng thái thành công (mô phỏng). Để điều chỉnh trạng thái, hãy cập nhật giao dịch ở bảng bên trái.</p>
+                    <p class="muted" style="margin:0;">Hóa đơn đã có giao dịch ở trạng thái thành công. Để điều chỉnh trạng thái, hãy cập nhật giao dịch ở bảng bên trái.</p>
                 <?php endif; ?>
             </div>
         </section>

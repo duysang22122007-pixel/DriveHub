@@ -35,9 +35,9 @@ ob_start();
         <p class="metric-note">Hóa đơn đã lập từ phiếu sửa chữa</p>
     </article>
     <article class="metric revenue">
-        <div class="metric-top"><p class="metric-label">Ghi nhận thành công (demo)</p></div>
+        <div class="metric-top"><p class="metric-label">Ghi nhận thành công</p></div>
         <p class="metric-value"><?= e(number_format((float) $summary['total_collected'], 0, ',', '.')) ?> ₫</p>
-        <p class="metric-note">Trạng thái mô phỏng; trên tổng <?= e(number_format((float) $summary['total_billed'], 0, ',', '.')) ?> ₫ phải thu</p>
+        <p class="metric-note">Trên tổng <?= e(number_format((float) $summary['total_billed'], 0, ',', '.')) ?> ₫ phải thu</p>
     </article>
     <article class="metric">
         <div class="metric-top"><p class="metric-label">Đã thanh toán đủ</p></div>

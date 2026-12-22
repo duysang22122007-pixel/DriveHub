@@ -203,8 +203,8 @@ final class AdminInvoiceController extends Controller
                 flash('success', 'Đã ghi nhận giao dịch chờ xác nhận thanh toán.');
             } elseif ($result['invoice_status'] === 'paid') {
                 flash('success', $result['review_sent']
-                    ? 'Đã đánh dấu hóa đơn đã thanh toán trong mô phỏng và gửi biểu mẫu đánh giá.'
-                    : 'Đã đánh dấu hóa đơn đã thanh toán trong mô phỏng.');
+                    ? 'Đã xác nhận thanh toán và gửi biểu mẫu đánh giá.'
+                    : 'Đã xác nhận thanh toán hóa đơn.');
             } else {
                 flash('success', 'Đã ghi nhận thanh toán một phần.');
             }
@@ -236,7 +236,7 @@ final class AdminInvoiceController extends Controller
             );
             $statusLabel = Invoice::PAYMENT_STATUS_LABELS[$newStatus] ?? $newStatus;
             $invLabel = Invoice::STATUS_LABELS[$result['invoice_status']] ?? $result['invoice_status'];
-            flash('success', 'Đã cập nhật giao dịch sang "' . $statusLabel . '" trong mô phỏng · Trạng thái hóa đơn: ' . $invLabel . '.');
+            flash('success', 'Đã cập nhật giao dịch sang "' . $statusLabel . '" · Trạng thái hóa đơn: ' . $invLabel . '.');
         } catch (Throwable $e) {
             flash('error', $e->getMessage());
         }
